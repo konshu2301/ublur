@@ -1,0 +1,6 @@
+{
+  "uuid": "frost@tonikroos",
+  "name": "Frost",
+  "description": "Blurs what is behind see-through app windows",
+  "shell-version": ["50"]
+}

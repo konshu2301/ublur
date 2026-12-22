@@ -1,0 +1,532 @@
+#panel, #panel.solid, #panel:overview, .panel-corner {
+  background-color: transparent !important;
+  background-gradient-direction: none !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+/* Figma: SF Pro Semibold 13.1px / 16px line (macOS menu bar), 5px gap */
+#panel .panel-button, #panel .clock, #panel .system-status-icon, #panel StLabel {
+  font-family: "SF Pro Display";
+  font-size: 14.3px;
+  font-weight: 600;
+  line-height: 17px;
+  letter-spacing: 0;
+}
+#panel .panel-status-indicators-box { spacing: 12px; }
+
+#panel .system-status-icon { icon-size: 17px; }
+#panel { height: 35px; }
+
+/* Dock liquid glass, values read from Figma "Dock Background":
+   fills rgba(77,77,77,.3) lum + rgba(26,26,26,.1) + rgba(255,255,255,.08) lighten,
+   0.5px ring rgba(0,0,0,.25), glass inset shadows #808080 2.5px / #161616 16px */
+#dashtodockContainer .dash-background {
+  border-radius: 32px !important;
+  background-color: rgba(34, 34, 38, 0.12) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* macOS menu bar gaps: 24px between icons, 22px after the clock */
+#panel .panel-button {
+  -natural-hpadding: 0; -minimum-hpadding: 0;
+  min-width: 40px; height: 28px; margin: 3px 2px 4px 2px; border-radius: 9999px;
+  background-color: transparent;
+}
+#panel .panel-button:hover { background-color: rgba(255, 255, 255, 0.16) !important; }
+#panel .panel-button:active, #panel .panel-button:focus, #panel .panel-button:checked {
+  background-color: rgba(255, 255, 255, 0.28) !important;
+}
+#panel #panelActivities { -natural-hpadding: 12px; -minimum-hpadding: 12px; }
+.frost-qs-battery { spacing: 0; padding: 0 6px 0 4px; }
+#panel .clock-display-box { padding-right: 10px; }
+#panel #panelActivities { -natural-hpadding: 12px; -minimum-hpadding: 12px; }
+
+/* Quick Settings: floating macOS Control Center shapes over squircle blur */
+.popup-menu-content.quick-settings {
+  background: none !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 8px 12px 12px !important;
+  margin-top: 6px !important;
+}
+
+.quick-settings-grid {
+  width: 336px !important;
+  min-width: 336px !important;
+  max-width: 336px !important;
+  spacing-rows: 16px;
+  spacing-columns: 16px;
+}
+
+.quick-settings-system-item > StBoxLayout {
+  spacing: 16px;
+}
+
+/* System row: battery pill + circular action buttons */
+.quick-settings .quick-settings-system-item .power-item,
+.quick-settings .quick-settings-system-item .power-item:insensitive {
+  background-color: rgba(44, 44, 48, 0.12) !important;
+  color: white !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  box-shadow: none !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 40px !important;
+  padding: 0 14px !important;
+}
+.quick-settings .quick-settings-system-item .power-item > StBoxLayout {
+  padding: 0 !important;
+  spacing: 6px !important;
+}
+.quick-settings .quick-settings-system-item .power-item .quick-toggle-icon {
+  background: none !important;
+  background-color: transparent !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+.quick-settings .quick-settings-system-item .power-item:hover {
+  background-color: rgba(90, 90, 95, 0.44) !important;
+}
+.quick-settings .quick-settings-system-item .power-item:active {
+  background-color: rgba(110, 110, 115, 0.52) !important;
+}
+
+.quick-settings .quick-settings-system-item .icon-button {
+  background-color: rgba(44, 44, 48, 0.12) !important;
+  color: white !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  box-shadow: none !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  padding: 10px !important;
+}
+.quick-settings .quick-settings-system-item .icon-button:hover {
+  background-color: rgba(90, 90, 95, 0.44) !important;
+}
+.quick-settings .quick-settings-system-item .icon-button:active {
+  background-color: rgba(110, 110, 115, 0.52) !important;
+}
+
+/* Sliders: rounded squircle glass cards */
+.quick-settings .quick-slider {
+  background-color: rgba(44, 44, 48, 0.12) !important;
+  color: white !important;
+  border-radius: 27px !important;
+  border: none !important;
+  box-shadow: none !important;
+  min-height: 72px !important;
+  padding: 6px 12px !important;
+}
+.quick-settings .quick-slider .icon-button,
+.quick-settings .quick-slider .icon-button:insensitive {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border-radius: 9999px !important;
+  color: white !important;
+  padding: 8px !important;
+  margin: 2px 0 !important;
+}
+.quick-settings .quick-slider .icon-button:hover {
+  background-color: rgba(255, 255, 255, 0.09) !important;
+}
+.quick-settings .quick-slider .slider-bin {
+  padding: 6px !important;
+  border-radius: 9999px !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+.quick-settings .quick-slider .slider-bin:focus {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: none !important;
+}
+.quick-settings .quick-slider .slider {
+  color: white;
+  -barlevel-height: 6px;
+  -barlevel-background-color: rgba(255, 255, 255, 0.24);
+  -barlevel-active-background-color: rgba(255, 255, 255, 0.94);
+  -barlevel-overdrive-color: #ff6961;
+  -slider-handle-radius: 8px;
+}
+
+/* Toggle pills */
+.quick-settings .quick-toggle,
+.quick-settings .quick-toggle-has-menu {
+  background-color: rgba(44, 44, 48, 0.12) !important;
+  color: white !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  box-shadow: none !important;
+  min-width: 160px !important;
+  max-width: 160px !important;
+  min-height: 72px !important;
+}
+.quick-settings .quick-toggle-has-menu {
+  padding: 0 !important;
+}
+.quick-settings .quick-toggle:hover,
+.quick-settings .quick-toggle-has-menu:hover {
+  background-color: rgba(88, 88, 94, 0.44) !important;
+}
+.quick-settings .quick-toggle:active,
+.quick-settings .quick-toggle-has-menu:active {
+  background-color: rgba(108, 108, 114, 0.52) !important;
+}
+.quick-settings .quick-toggle:checked,
+.quick-settings .quick-toggle-has-menu:checked {
+  background-color: rgba(10, 132, 255, 0.42) !important;
+  color: white !important;
+  box-shadow: none !important;
+}
+.quick-settings .quick-toggle:checked:hover,
+.quick-settings .quick-toggle-has-menu:checked:hover {
+  background-color: rgba(30, 146, 255, 0.50) !important;
+}
+.quick-settings .quick-toggle:checked:active,
+.quick-settings .quick-toggle-has-menu:checked:active {
+  background-color: rgba(50, 158, 255, 0.58) !important;
+}
+
+.quick-settings .quick-toggle.button {
+  padding: 0 !important;
+}
+.quick-settings .quick-toggle:ltr > StBoxLayout {
+  padding: 0 14px 0 13px !important;
+  spacing: 10px !important;
+}
+.quick-settings .quick-toggle:rtl > StBoxLayout {
+  padding: 0 13px 0 14px !important;
+  spacing: 10px !important;
+}
+
+/* Circular icon badge inside toggle pills */
+.quick-settings .quick-toggle .quick-toggle-icon {
+  border-radius: 9999px !important;
+  min-width: 22px !important;
+  min-height: 22px !important;
+  padding: 8px !important;
+  icon-size: 18px !important;
+  background-color: rgba(255, 255, 255, 0.09) !important;
+  color: white !important;
+}
+.quick-settings .quick-toggle:checked .quick-toggle-icon {
+  background-color: rgba(255, 255, 255, 0.26) !important;
+  color: white !important;
+}
+.quick-settings .quick-toggle .quick-toggle-title,
+.quick-settings .quick-toggle .quick-toggle-subtitle {
+  color: white !important;
+}
+
+/* Unified split-menu pill (remove Yaru vertical separator & box seams) */
+.quick-settings .quick-toggle-has-menu .quick-toggle,
+.quick-settings .quick-toggle-has-menu .quick-toggle:hover,
+.quick-settings .quick-toggle-has-menu .quick-toggle:active,
+.quick-settings .quick-toggle-has-menu .quick-toggle:focus,
+.quick-settings .quick-toggle-has-menu .quick-toggle:checked,
+.quick-settings .quick-toggle-has-menu .quick-toggle:checked:hover,
+.quick-settings .quick-toggle-has-menu .quick-toggle:checked:active {
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 0 !important;
+  background: none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  border-radius: 9999px !important;
+}
+.quick-settings .quick-toggle-has-menu .quick-toggle:ltr > StBoxLayout {
+  padding: 0 4px 0 13px !important;
+}
+.quick-settings .quick-toggle-has-menu .quick-toggle:rtl > StBoxLayout {
+  padding: 0 13px 0 4px !important;
+}
+.quick-settings .quick-toggle-has-menu .quick-toggle-separator {
+  width: 0 !important;
+  margin: 0 !important;
+  background-color: transparent !important;
+}
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button,
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:checked,
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:focus {
+  background: none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  color: rgba(255, 255, 255, 0.85) !important;
+  border-radius: 9999px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  margin: 10px 8px 10px 0 !important;
+}
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:hover,
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:checked:hover {
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  color: white !important;
+}
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:active,
+.quick-settings .quick-toggle-has-menu .quick-toggle-menu-button:checked:active {
+  background-color: rgba(255, 255, 255, 0.28) !important;
+  color: white !important;
+}
+
+/* Submenus & other Shell squircle glass cards */
+.quick-settings .background-apps-quick-toggle {
+  background-color: rgba(44, 44, 48, 0.12) !important;
+  border-radius: 9999px !important;
+  box-shadow: none !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  min-height: 40px !important;
+}
+.quick-settings .background-apps-quick-toggle .quick-toggle-icon {
+  background: none !important;
+  background-color: transparent !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+
+.quick-toggle-menu,
+.popup-menu-content {
+  background-color: rgba(44, 44, 48, 0.12) !important;
+  border-radius: 24px !important;
+  border: none !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.35) !important;
+}
+.quick-toggle-menu {
+  padding: 14px !important;
+}
+.notification-banner,
+.quick-settings .message {
+  border-radius: 17px !important;
+}
+.quick-settings .message {
+  background-color: rgba(44, 44, 48, 0.12) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.quick-settings .quick-toggle.mac-circle,
+.quick-settings .quick-toggle-has-menu.mac-circle { min-width: 72px !important; max-width: 72px !important; }
+.quick-settings .mac-circle > StBoxLayout,
+.quick-settings .mac-circle .quick-toggle > StBoxLayout { padding: 0 !important; }
+.quick-settings .quick-toggle .quick-toggle-title { font-size: 13px; }
+
+.quick-settings .mac-media { background-color: rgba(44, 44, 48, 0.12); border-radius: 35px; padding: 14px; spacing: 3px; color: white;
+  box-shadow: none; }
+.quick-settings .mac-media-title { font-size: 13px; font-weight: bold; }
+.quick-settings .mac-media-artist { font-size: 12px; color: rgba(255,255,255,0.6); }
+.quick-settings .mac-media-button { padding: 5px 10px; border-radius: 99px; }
+.quick-settings .mac-media-button:hover { background-color: rgba(255,255,255,0.18); }
+
+/* Circle buttons: bare white glyph, blue when active, always centred */
+.quick-settings .mac-circle .quick-toggle,
+.quick-settings .quick-toggle-has-menu.mac-circle .quick-toggle {
+  min-width: 72px !important; max-width: 72px !important;
+  width: 72px !important; border-radius: 9999px !important;
+  padding: 0 !important;
+}
+.quick-settings .mac-circle .quick-toggle > StBoxLayout,
+.quick-settings .mac-circle > StBoxLayout {
+  padding: 0 !important; spacing: 0 !important;
+}
+.quick-settings .mac-circle .quick-toggle-icon,
+.quick-settings .mac-circle .quick-toggle .quick-toggle-icon,
+.quick-settings .mac-circle:checked .quick-toggle-icon,
+.quick-settings .mac-circle .quick-toggle:checked .quick-toggle-icon {
+  background-color: transparent !important;
+  padding: 0 !important; margin: 0 !important;
+  min-width: 0 !important; min-height: 0 !important;
+  icon-size: 28px !important;
+  color: white !important;
+}
+.quick-settings .mac-circle.mac-bt .quick-toggle-icon { icon-size: 30px !important; }
+/* Bluetooth rune is optically right-heavy: nudge ~3px left */
+.quick-settings .mac-circle.mac-bt .quick-toggle .quick-toggle-icon,
+.quick-settings .mac-circle.mac-bt .quick-toggle-icon { margin: 0 6px 0 0 !important; }
+
+
+/* Frosted cards inside popup menus (date menu, notifications) */
+.message,
+.world-clocks-button, .weather-button, .events-button {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
+}
+.message:hover,
+.world-clocks-button:hover, .weather-button:hover, .events-button:hover,
+.world-clocks-button:focus, .weather-button:focus, .events-button:focus {
+  background-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+/* Date menu calendar: no boxes behind cells, only today + hover */
+.calendar .calendar-day,
+.calendar .calendar-day-base,
+.calendar .calendar-day-heading,
+.calendar .calendar-month-label,
+.calendar .pager-button,
+.calendar .calendar-change-month-back,
+.calendar .calendar-change-month-forward {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+.calendar .calendar-day:hover, .calendar .calendar-day:focus,
+.calendar .pager-button:hover, .calendar .pager-button:focus,
+.calendar .calendar-month-label:hover, .calendar .calendar-month-label:focus {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+.calendar .calendar-day.calendar-today,
+.calendar .calendar-day-base.calendar-today {
+  background-color: -st-accent-color !important;
+}
+
+/* Every calendar button is a pill/circle, so the hover/focus highlight is never a square
+   (the month label has no radius of its own in the theme). */
+.calendar .calendar-day,
+.calendar .calendar-day-base,
+.calendar .pager-button,
+.calendar .calendar-change-month-back,
+.calendar .calendar-change-month-forward {
+  border-radius: 9999px !important;
+}
+.calendar .calendar-month-label {
+  border-radius: 9999px !important;
+  padding: 4px 12px !important;
+}
+
+.frost-tip {
+  background-color: rgba(44, 44, 48, 0.9) !important;
+  color: #f0f0f0 !important;
+  border-radius: 9px !important;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Control Center: single toggle icon in its own pressable pill (Apple-style) */
+#panel .panel-button.frost-cc {
+  -natural-hpadding: 0;
+  -minimum-hpadding: 0;
+  min-width: 40px;
+  width: 40px;
+  height: 28px;
+  margin: 3px 2px 4px 2px;
+  padding: 0;
+  border-radius: 9999px;
+  background-color: transparent;
+}
+#panel .panel-button.frost-cc:hover { background-color: rgba(255, 255, 255, 0.16) !important; }
+#panel .panel-button.frost-cc:active,
+#panel .panel-button.frost-cc:focus,
+#panel .panel-button.frost-cc:checked { background-color: rgba(255, 255, 255, 0.28) !important; }
+.frost-qs-icons { spacing: 12px; padding: 0 8px; }
+
+/* uniform icon buttons: every icon centred in an identical 36x28 pill */
+#panel .panel-button.frost-cc .panel-status-indicators-box { spacing: 0; padding: 0; }
+#panel .panel-button.frost-cc .frost-cc-icon { margin: 0; }
+#panel .panel-button .system-status-icon { margin: 0; }
+#panel .clock-display-box { padding-right: 0; }
+#panel .panel-button.clock-display, #panel #panelDateMenu { min-width: 0; }
+.frost-qs-icons { spacing: 0; padding: 0; }
+.frost-qs-icons > StIcon, .frost-qs-icons .system-status-icon { min-width: 40px; }
+.frost-qs-battery { padding: 0 4px; }
+
+#panel .panel-button.bp-wifi-btn { min-width: 40px; width: 40px; }
+#panel .panel-button.bp-wifi-btn StDrawingArea { margin: 0; }
+
+/* identical hover pill for every icon button on the bar */
+#panel .panel-button.frost-icon-btn {
+  width: 40px !important; min-width: 40px !important; max-width: 40px !important;
+  height: 28px !important; min-height: 28px !important; max-height: 28px !important;
+  -natural-hpadding: 0 !important; -minimum-hpadding: 0 !important;
+  padding: 0 !important; margin: 3px 2px 4px 2px !important;
+  border-radius: 9999px !important;
+}
+#panel .panel-button.frost-icon-btn > * { margin: 0 !important; }
+
+/* location arrow: drop the trailing 12px gap, use the same 44px slot as the buttons */
+#panel .frost-qs-icons { spacing: 0; }
+#panel .frost-qs-icons .system-status-icon { min-width: 44px; }
+
+/* Concentric with the Brave icon (~12px): hover = 12 + 9 inset, dock = hover + 10 padding */
+#dashtodockContainer #dash .overview-tile .overview-icon,
+#dashtodockContainer #dash .show-apps .overview-icon { border-radius: 17px !important; }
+.dash-label, .frost-tip { border-radius: 12px !important; }
+/* bigger icons, same dock size: icon 58 -> 62, padding 4 -> 2 (revert both together) */
+#dashtodockContainer #dash .overview-tile .overview-icon,
+#dashtodockContainer #dash .show-apps .overview-icon { padding: 2px !important; }
+/* no white fill behind the focused window's icon */
+#dashtodockContainer #dash .focused .overview-icon,
+#dashtodockContainer #dash .overview-tile.focused .overview-icon,
+#dashtodockContainer #dash .overview-tile:checked .overview-icon,
+#dashtodockContainer #dash .overview-tile:selected .overview-icon,
+#dashtodockContainer #dash .overview-tile:focus .overview-icon,
+#dashtodockContainer .dash-item-container .focused .overview-icon { background-color: transparent !important; }
+#dashtodockContainer #dash .overview-tile:hover .overview-icon,
+#dashtodockContainer #dash .overview-tile:active .overview-icon,
+#dashtodockContainer #dash .show-apps:hover .overview-icon,
+#dashtodockContainer #dash .show-apps:active .overview-icon,
+#dashtodockContainer #dash .overview-tile:hover,
+#dashtodockContainer #dash .show-apps:hover {
+  background-color: transparent !important;
+  background-gradient-direction: none !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+/* frosted app folder card */
+.app-folder-dialog { background-color: rgba(55, 55, 55, 0.12) !important; }
+/* liquid glass modal dialogs (logout, restart, power, auth) */
+.modal-dialog {
+  background-color: rgba(38, 38, 42, 0.12) !important;
+  border: none !important;
+  border-radius: 24px !important;
+  box-shadow: none !important;
+}
+.modal-dialog .modal-dialog-button-box .modal-dialog-button {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border: none !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+.modal-dialog .modal-dialog-button-box .modal-dialog-button:hover {
+  background-color: rgba(255, 255, 255, 0.22) !important;
+}
+/* liquid glass OSD, switchers, and notification banners */
+.osd-window, .switcher-list, .workspace-switcher-container, .notification-banner {
+  background-color: rgba(38, 38, 42, 0.12) !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+.osd-window { border-radius: 28px !important; }
+.switcher-list, .workspace-switcher-container { border-radius: 26px !important; }
+.notification-banner { border-radius: 22px !important; }
+/* no outlines on quick settings tiles */
+.quick-settings .quick-toggle, .quick-settings .quick-toggle-has-menu, .quick-settings .quick-toggle-has-menu > StButton,
+.quick-settings .quick-slider, .quick-settings .icon-button, .quick-settings .button { border: none !important; box-shadow: none !important; }
+/* no outlines on any dropdown card: wifi, calendar, menus, notifications */
+.popup-menu-content, .popup-menu-boxpointer, .candidate-popup-content, .quick-toggle-menu,
+.datemenu-popover, .datemenu-calendar-column, .calendar, .message, .message-list,
+.events-button, .world-clocks-button, .weather-button { border: none !important; box-shadow: none !important; }
+.popup-menu-boxpointer { -arrow-border-width: 0; -arrow-border-color: transparent; }
+/* pill knob on Shell switches */
+.toggle-switch { width: 46px !important; height: 22px !important; }
+.toggle-switch .handle { width: 26px !important; height: 18px !important; margin: 2px !important; border-radius: 9999px !important; }
+/* blue fill like Settings */
+.quick-settings .quick-slider .slider, .slider { -barlevel-active-background-color: #3584e4 !important; }
+.toggle-switch:checked { background-color: #3584e4 !important; }
+/* hide the stock round handle; Frost draws the pill */
+.quick-settings .quick-slider .slider, .slider { color: transparent !important; }
+/* room for the 26px glass pill */
+.quick-settings .quick-slider .slider { height: 28px !important; }
+/* glass switch knob while pressed */
+.toggle-switch:active .handle { background-color: rgba(255,255,255,0.18) !important; border: 1px solid rgba(255,255,255,0.75) !important;
+  width: 30px !important; height: 22px !important; margin: 0 !important; box-shadow: inset 2px 3px 4px rgba(53,132,228,0.8) !important; }
+/* room for the glass pill on all Shell sliders */
+.slider { height: 28px !important; }

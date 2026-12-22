@@ -1,0 +1,6 @@
+{
+  "uuid": "dockmagnify@tonikroos",
+  "name": "Dock Magnify",
+  "description": "macOS-style magnification wave for the Ubuntu dock icons on hover",
+  "shell-version": ["50"]
+}
