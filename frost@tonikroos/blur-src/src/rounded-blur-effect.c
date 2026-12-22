@@ -111,7 +111,7 @@ static const gchar *mask_glsl =
 "      float depth = clamp(halfMin * 1.0, 2.0, min(halfMin, 92.0));        \n"
 "      float u = clamp(-dist / depth, 0.0, 1.0);                           \n"
 "      float rInv = pow(1.0 - u, 2.60);                                    \n"
-"      float k = max(depth * 0.75, 4.0);                                   \n"
+"      float k = max(depth * 1.50, 4.0);                                   \n"
 "      vec2 grad = vec2(                                                   \n"
 "        fb_sd_no_crease(pos + vec2(1.0, 0.0), size, k) -                  \n"
 "        fb_sd_no_crease(pos - vec2(1.0, 0.0), size, k),                   \n"

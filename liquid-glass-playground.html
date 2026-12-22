@@ -221,6 +221,13 @@
 
       <div class="group">
         <div class="group-title">Clarity, Frost &amp; Tone</div>
+        <div class="row-btns" id="frostPresets" style="margin-bottom:6px">
+          <button class="btn active" data-frost="0">0</button>
+          <button class="btn" data-frost="2">F2</button>
+          <button class="btn" data-frost="5">F5</button>
+          <button class="btn" data-frost="9">F9</button>
+          <button class="btn" data-frost="18">F18</button>
+        </div>
         <div id="grp-clarity"></div>
         <label class="toggle-row">
           <span>Adaptive luminance</span>
@@ -441,6 +448,7 @@ function syncUI() {
   document.getElementById('chkOverlayText').checked = state.overlayText;
   document.querySelectorAll('#shapes .btn').forEach(b => b.classList.toggle('active', b.dataset.shape === state.shape));
   document.querySelectorAll('#bgs .btn').forEach(b => b.classList.toggle('active', b.dataset.bg === state.bg));
+  document.querySelectorAll('#frostPresets .btn').forEach(b => b.classList.toggle('active', Math.abs(parseFloat(b.dataset.frost) - state.blurPx) < 0.25));
 }
 
 document.getElementById('modeConcave').onclick = () => { state.refractSign = 1; syncUI(); updatePrompt(); };
@@ -474,6 +482,14 @@ document.querySelectorAll('#bgs .btn').forEach(btn => {
     state.bg = btn.dataset.bg;
     rebuildBackgroundTexture();
     syncUI();
+  };
+});
+
+document.querySelectorAll('#frostPresets .btn').forEach(btn => {
+  btn.onclick = () => {
+    state.blurPx = parseFloat(btn.dataset.frost);
+    syncUI();
+    updatePrompt();
   };
 });
 
@@ -800,15 +816,19 @@ float sd_no_crease(vec2 pos, vec2 size, float k) {
 
 vec3 sampleBlur(vec2 uv, float radiusPx) {
   if (radiusPx < 0.25) return texture2D(u_raw, uv).rgb;
+  // Smooth 3-ring isotropic Gaussian kernel (25 taps) to match Figma Frost 2/5/9/18
   vec2 px = radiusPx / u_res;
-  vec3 acc = texture2D(u_raw, uv).rgb * 0.20;
-  float wsum = 0.20;
+  vec3 acc = texture2D(u_raw, uv).rgb * 0.14;
+  float wsum = 0.14;
   for (int i = 0; i < 8; i++) {
     float a = float(i) * 0.78539816;
-    vec2 dir = vec2(cos(a), sin(a));
-    acc += texture2D(u_raw, clamp(uv + dir * px * 0.6, 0.001, 0.999)).rgb * 0.06;
-    acc += texture2D(u_raw, clamp(uv + dir * px * 1.1, 0.001, 0.999)).rgb * 0.04;
-    wsum += 0.10;
+    float ao = a + 0.39269908;
+    vec2 d1 = vec2(cos(a), sin(a));
+    vec2 d2 = vec2(cos(ao), sin(ao));
+    acc += texture2D(u_raw, clamp(uv + d1 * px * 0.38, 0.001, 0.999)).rgb * 0.060;
+    acc += texture2D(u_raw, clamp(uv + d2 * px * 0.72, 0.001, 0.999)).rgb * 0.036;
+    acc += texture2D(u_raw, clamp(uv + d1 * px * 1.12, 0.001, 0.999)).rgb * 0.014;
+    wsum += 0.110;
   }
   return acc / wsum;
 }
