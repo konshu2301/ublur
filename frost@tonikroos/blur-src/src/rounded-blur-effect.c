@@ -35,7 +35,10 @@ static const gchar *mask_glsl_declarations =
 "uniform vec4 u_geom;                                                      \n"
 "uniform vec4 u_curve;                                                     \n"
 "uniform vec2 u_size;                                                      \n"
+"uniform vec4 u_raw_uv;                                                    \n"
 "uniform float u_glass;                                                    \n"
+"uniform float u_has_raw;                                                  \n"
+"uniform float u_bright;                                                   \n"
 "                                                                          \n"
 "float fb_sd_squircle(vec2 pos, vec2 size, vec4 geom, vec4 curve)          \n"
 "{                                                                         \n"
@@ -89,11 +92,12 @@ static const gchar *mask_glsl =
 "  float m = 1.0 - smoothstep(-0.7, 0.7, dist);                            \n"
 "  if (u_glass > 0.001 && m > 0.001)                                       \n"
 "    {                                                                     \n"
-"      /* Apple Liquid Glass physical metrics: crown glass IOR 1.50,       \n"
-"       * Cauchy RGB dispersion, quartic meniscus, Rec.709 saturation      \n"
-"       * boost (1.65x), and Schlick Fresnel (F0 = 0.04). */               \n"
-"      float depth = clamp(min(size.x, size.y) * 0.44, 18.0, 38.0);        \n"
-"      float t = clamp((dist + depth) / depth, 0.0, 1.0);                  \n"
+"      /* Liquid Glass v3: Figma-measured continuous spherical dome lens,   \n"
+"       * 3-layer bipolar inner shading, and user-tuned Aa capsule params. */\n"
+"      float halfMin = min(size.x, size.y) * 0.5;                          \n"
+"      float depth = clamp(halfMin * 1.0, 2.0, min(halfMin, 92.0));        \n"
+"      float u = clamp(-dist / depth, 0.0, 1.0);                           \n"
+"      float rInv = pow(1.0 - u, 2.60);                                    \n"
 "      vec2 grad = vec2(                                                   \n"
 "        fb_sd_squircle(pos + vec2(1.0, 0.0), size, u_geom, u_curve) -     \n"
 "        fb_sd_squircle(pos - vec2(1.0, 0.0), size, u_geom, u_curve),      \n"
@@ -101,44 +105,63 @@ static const gchar *mask_glsl =
 "        fb_sd_squircle(pos - vec2(0.0, 1.0), size, u_geom, u_curve));     \n"
 "      float glen = length(grad);                                          \n"
 "      vec2 n2 = (glen > 0.0001) ? (grad / glen) : vec2(0.0, -1.0);        \n"
-"      float slope = pow(t, 2.1) * 1.95;                                   \n"
-"      vec3 N = normalize(vec3(n2 * slope, 1.0));                          \n"
+"      float nz = sqrt(max(1.0 - rInv * rInv * 0.88, 0.06));               \n"
+"      vec3 N = normalize(vec3(n2 * rInv * 0.60, nz));                     \n"
 "      vec3 I = vec3(0.0, 0.0, -1.0);                                      \n"
-"      float thick = 64.0 * u_glass;                                       \n"
-"      vec2 off0 = refract(I, N, 1.0 / 1.430).xy * thick / size;           \n"
-"      vec2 off1 = refract(I, N, 1.0 / 1.452).xy * thick / size;           \n"
-"      vec2 off2 = refract(I, N, 1.0 / 1.476).xy * thick / size;           \n"
-"      vec2 off3 = refract(I, N, 1.0 / 1.500).xy * thick / size;           \n"
-"      vec2 off4 = refract(I, N, 1.0 / 1.528).xy * thick / size;           \n"
-"      vec2 off5 = refract(I, N, 1.0 / 1.556).xy * thick / size;           \n"
-"      vec2 off6 = refract(I, N, 1.0 / 1.585).xy * thick / size;           \n"
-"      vec3 c0 = texture2D(cogl_sampler0, clamp(uv + off0, 0.001, 0.999)).rgb; \n"
-"      vec3 c1 = texture2D(cogl_sampler0, clamp(uv + off1, 0.001, 0.999)).rgb; \n"
-"      vec3 c2 = texture2D(cogl_sampler0, clamp(uv + off2, 0.001, 0.999)).rgb; \n"
-"      vec3 c3 = texture2D(cogl_sampler0, clamp(uv + off3, 0.001, 0.999)).rgb; \n"
-"      vec3 c4 = texture2D(cogl_sampler0, clamp(uv + off4, 0.001, 0.999)).rgb; \n"
-"      vec3 c5 = texture2D(cogl_sampler0, clamp(uv + off5, 0.001, 0.999)).rgb; \n"
-"      vec3 c6 = texture2D(cogl_sampler0, clamp(uv + off6, 0.001, 0.999)).rgb; \n"
-"      vec3 col = c0 * vec3(0.42, 0.04, 0.00)                              \n"
-"               + c1 * vec3(0.34, 0.16, 0.00)                              \n"
-"               + c2 * vec3(0.20, 0.28, 0.00)                              \n"
-"               + c3 * vec3(0.00, 0.36, 0.10)                              \n"
-"               + c4 * vec3(0.00, 0.16, 0.30)                              \n"
-"               + c5 * vec3(0.00, 0.00, 0.38)                              \n"
-"               + c6 * vec3(0.04, 0.00, 0.22);                             \n"
+"      float thick = 140.0 * u_glass;                                      \n"
+"      /* Concave (+refract) spreading across dome, IOR=1.400, Δ=0.090. */ \n"
+"      vec2 off0 = refract(I, N, 1.0 / 1.355).xy * thick / size;           \n"
+"      vec2 off1 = refract(I, N, 1.0 / 1.370).xy * thick / size;           \n"
+"      vec2 off2 = refract(I, N, 1.0 / 1.385).xy * thick / size;           \n"
+"      vec2 off3 = refract(I, N, 1.0 / 1.400).xy * thick / size;           \n"
+"      vec2 off4 = refract(I, N, 1.0 / 1.415).xy * thick / size;           \n"
+"      vec2 off5 = refract(I, N, 1.0 / 1.430).xy * thick / size;           \n"
+"      vec2 off6 = refract(I, N, 1.0 / 1.445).xy * thick / size;           \n"
+"      vec3 blur_col = texture2D(cogl_sampler0, clamp(uv, 0.001, 0.999)).rgb; \n"
+"      vec3 col = blur_col;                                                \n"
+"      if (u_has_raw > 0.5)                                                \n"
+"        {                                                                 \n"
+"          vec2 ruv = uv * u_raw_uv.xy + u_raw_uv.zw;                      \n"
+"          vec3 r0 = texture2D(cogl_sampler1, clamp(ruv + off0 * u_raw_uv.xy, 0.001, 0.999)).rgb; \n"
+"          vec3 r1 = texture2D(cogl_sampler1, clamp(ruv + off1 * u_raw_uv.xy, 0.001, 0.999)).rgb; \n"
+"          vec3 r2 = texture2D(cogl_sampler1, clamp(ruv + off2 * u_raw_uv.xy, 0.001, 0.999)).rgb; \n"
+"          vec3 r3 = texture2D(cogl_sampler1, clamp(ruv + off3 * u_raw_uv.xy, 0.001, 0.999)).rgb; \n"
+"          vec3 r4 = texture2D(cogl_sampler1, clamp(ruv + off4 * u_raw_uv.xy, 0.001, 0.999)).rgb; \n"
+"          vec3 r5 = texture2D(cogl_sampler1, clamp(ruv + off5 * u_raw_uv.xy, 0.001, 0.999)).rgb; \n"
+"          vec3 r6 = texture2D(cogl_sampler1, clamp(ruv + off6 * u_raw_uv.xy, 0.001, 0.999)).rgb; \n"
+"          vec3 raw_col = r0 * vec3(0.42, 0.04, 0.00)                      \n"
+"                       + r1 * vec3(0.34, 0.16, 0.00)                      \n"
+"                       + r2 * vec3(0.20, 0.28, 0.00)                      \n"
+"                       + r3 * vec3(0.00, 0.36, 0.10)                      \n"
+"                       + r4 * vec3(0.00, 0.16, 0.30)                      \n"
+"                       + r5 * vec3(0.00, 0.00, 0.38)                      \n"
+"                       + r6 * vec3(0.04, 0.00, 0.22);                     \n"
+"          raw_col *= u_bright;                                            \n"
+"          /* 100% single-image raw_col whenever overscan is available:     \n"
+"           * zero blur-vs-sharp ghosting in center OR bevel. */             \n"
+"          col = mix(blur_col, raw_col, u_glass);                          \n"
+"        }                                                                 \n"
 "      float a = cogl_color_out.a;                                         \n"
+"      col = mix(col, vec3(0.16, 0.16, 0.18), 0.11 * u_glass);             \n"
 "      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));                \n"
-"      col = max(vec3(0.0), mix(vec3(luma), col, mix(1.0, 1.85, u_glass))); \n"
+"      col = max(vec3(0.0), mix(vec3(luma), col, 1.02));                   \n"
 "      float cosT = clamp(N.z, 0.0, 1.0);                                  \n"
-"      float fresnel = (0.04 + 0.96 * pow(1.0 - cosT, 5.0)) * 0.38;        \n"
-"      vec2 light_dir = normalize(vec2(-0.50, -0.866));                    \n"
-"      float key_lobe = pow(max(dot(n2, light_dir), 0.0), 2.10);           \n"
-"      float bounce_lobe = pow(max(dot(n2, -light_dir), 0.0), 2.40) * 0.50;\n"
-"      float rim = smoothstep(-1.55, -0.15, dist) * (1.0 - smoothstep(-0.15, 0.65, dist)); \n"
-"      float bevel_sheen = fresnel * smoothstep(-depth, 0.0, dist) * 0.55; \n"
-"      float spec = (rim * (0.04 + 0.42 * key_lobe + 0.24 * bounce_lobe) + bevel_sheen) * u_glass * a; \n"
-"      vec3 prism = vec3(1.0 + 0.22 * n2.x, 1.0 + 0.06 * n2.y, 1.0 - 0.22 * n2.x); \n"
-"      cogl_color_out.rgb = clamp((col + prism * spec), 0.0, a) * m;     \n"
+"      float fresnel = (0.04 + 0.96 * pow(1.0 - cosT, 5.0)) * 0.39;        \n"
+"      vec2 light_dir = normalize(vec2(-0.7071, -0.7071));                 \n"
+"      float key_lobe = pow(max(dot(n2, light_dir), 0.0), 2.30);           \n"
+"      float bounce_lobe = pow(max(dot(n2, -light_dir), 0.0), 2.50);       \n"
+"      float rim = smoothstep(-1.05, -0.10, dist) * (1.0 - smoothstep(-0.10, 0.50, dist)); \n"
+"      float bevel_sheen = fresnel * smoothstep(-depth, 0.0, dist) * 0.44; \n"
+"      float bevelBand = smoothstep(0.04, 0.88, rInv) * (1.0 - smoothstep(0.92, 1.0, rInv)); \n"
+"      float dirKey = max(0.0, dot(n2, light_dir));                        \n"
+"      float dirBounce = max(0.0, dot(n2, -light_dir));                    \n"
+"      float bevel_depth = smoothstep(2.0, 28.0, depth);                   \n"
+"      float inner_shadow = bevelBand * (0.25 + 0.75 * dirKey) * 0.12 * bevel_depth * u_glass; \n"
+"      float inner_bounce = bevelBand * dirBounce * (0.12 * 0.62) * bevel_depth * u_glass; \n"
+"      float spec = (rim * (0.02 + 0.32 * key_lobe + 0.24 * bounce_lobe) + bevel_sheen) * u_glass * a; \n"
+"      vec3 neutral_spec = vec3(1.0 + 0.28 * n2.x, 1.0, 1.0 - 0.28 * n2.x); \n"
+"      col = col * (1.0 - inner_shadow) + vec3(inner_bounce);              \n"
+"      cogl_color_out.rgb = clamp((col + neutral_spec * spec), 0.0, a) * m;\n"
 "      cogl_color_out.a   = a * m;                                         \n"
 "    }                                                                     \n"
 "  else                                                                    \n"
@@ -149,6 +172,7 @@ static const gchar *mask_glsl =
 
 #define MIN_DOWNSCALE_SIZE 256.f
 #define MAX_RADIUS 12.f
+#define FB_BG_PAD 24.f
 
 typedef enum
 {
@@ -177,6 +201,12 @@ struct _FbBlurEffect
   CacheFlags cache_flags;
 
   FramebufferData background_fb;
+  FramebufferData raw_bg_fb;
+  unsigned int raw_bg_w;
+  unsigned int raw_bg_h;
+  float raw_px0;
+  float raw_py0;
+  float raw_uv[4];
   FramebufferData brightness_fb;
   int brightness_uniform;
 
@@ -184,7 +214,10 @@ struct _FbBlurEffect
   int mask_geom_uniform;
   int mask_curve_uniform;
   int mask_size_uniform;
+  int mask_raw_uv_uniform;
   int mask_glass_uniform;
+  int mask_has_raw_uniform;
+  int mask_bright_uniform;
 
   FbBlurMode mode;
   float downscale_factor;
@@ -301,6 +334,11 @@ create_mask_pipeline (CoglContext *ctx)
   {
     CoglSnippet *snippet;
     mask_pipeline = create_base_pipeline (ctx);
+    cogl_pipeline_set_layer_combine (mask_pipeline, 1, "RGBA = REPLACE(PREVIOUS)", NULL);
+    cogl_pipeline_set_layer_wrap_mode (mask_pipeline, 1, COGL_PIPELINE_WRAP_MODE_CLAMP_TO_EDGE);
+    cogl_pipeline_set_layer_filters (mask_pipeline, 1,
+                                     COGL_PIPELINE_FILTER_LINEAR,
+                                     COGL_PIPELINE_FILTER_LINEAR);
     snippet = cogl_snippet_new (COGL_SNIPPET_HOOK_FRAGMENT,
                                 mask_glsl_declarations,
                                 mask_glsl);
@@ -385,6 +423,37 @@ update_mask_uniforms (FbBlurEffect *self,
       cogl_pipeline_set_uniform_1f (self->mask_fb.pipeline,
                                     self->mask_glass_uniform,
                                     self->liquid_glass);
+    }
+
+  float has_raw = 0.f;
+  if (self->mode == FB_BLUR_MODE_BACKGROUND &&
+      (self->raw_bg_fb.texture || self->background_fb.texture))
+    {
+      CoglTexture *raw_tex = self->raw_bg_fb.texture
+                               ? self->raw_bg_fb.texture
+                               : self->background_fb.texture;
+      cogl_pipeline_set_layer_texture (self->mask_fb.pipeline, 1, raw_tex);
+      has_raw = 1.f;
+    }
+  if (self->mask_raw_uv_uniform > -1)
+    {
+      const float fallback_uv[4] = { 1.f, 1.f, 0.f, 0.f };
+      const float *ruv = self->raw_bg_fb.texture ? self->raw_uv : fallback_uv;
+      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline,
+                                       self->mask_raw_uv_uniform,
+                                       4, 1, ruv);
+    }
+  if (self->mask_has_raw_uniform > -1)
+    {
+      cogl_pipeline_set_uniform_1f (self->mask_fb.pipeline,
+                                    self->mask_has_raw_uniform,
+                                    has_raw);
+    }
+  if (self->mask_bright_uniform > -1)
+    {
+      cogl_pipeline_set_uniform_1f (self->mask_fb.pipeline,
+                                    self->mask_bright_uniform,
+                                    self->brightness);
     }
 }
 
@@ -500,6 +569,47 @@ update_background_fbo (FbBlurEffect *self,
 }
 
 static gboolean
+update_raw_bg_fbo (FbBlurEffect        *self,
+                   ClutterPaintContext *paint_context,
+                   ClutterActorBox     *source_actor_box)
+{
+  CoglFramebuffer *src = clutter_paint_context_get_framebuffer (paint_context);
+  if (!src)
+    return FALSE;
+
+  float src_w = (float) cogl_framebuffer_get_width (src);
+  float src_h = (float) cogl_framebuffer_get_height (src);
+  float ax0, ay0, aw, ah;
+  clutter_actor_box_get_origin (source_actor_box, &ax0, &ay0);
+  clutter_actor_box_get_size (source_actor_box, &aw, &ah);
+
+  float px0 = floorf (CLAMP (ax0 - FB_BG_PAD, 0.f, src_w));
+  float py0 = floorf (CLAMP (ay0 - FB_BG_PAD, 0.f, src_h));
+  float px1 = ceilf  (CLAMP (ax0 + aw + FB_BG_PAD, 0.f, src_w));
+  float py1 = ceilf  (CLAMP (ay0 + ah + FB_BG_PAD, 0.f, src_h));
+  unsigned int pw = (unsigned int) MAX (1.f, px1 - px0);
+  unsigned int ph = (unsigned int) MAX (1.f, py1 - py0);
+
+  self->raw_px0 = px0;
+  self->raw_py0 = py0;
+  self->raw_uv[0] = aw / (float) pw;
+  self->raw_uv[1] = ah / (float) ph;
+  self->raw_uv[2] = (ax0 - px0) / (float) pw;
+  self->raw_uv[3] = (ay0 - py0) / (float) ph;
+
+  if (self->raw_bg_w == pw &&
+      self->raw_bg_h == ph &&
+      self->raw_bg_fb.framebuffer)
+    {
+      return TRUE;
+    }
+
+  self->raw_bg_w = pw;
+  self->raw_bg_h = ph;
+  return update_fbo (self->cogl_context, &self->raw_bg_fb, pw, ph, 1.0);
+}
+
+static gboolean
 update_mask_fbo (FbBlurEffect *self,
                  unsigned int   width,
                  unsigned int   height,
@@ -565,8 +675,11 @@ fb_blur_effect_set_actor (ClutterActorMeta *meta,
   /* clear out the previous state */
   clear_framebuffer_data (&self->actor_fb);
   clear_framebuffer_data (&self->background_fb);
+  clear_framebuffer_data (&self->raw_bg_fb);
   clear_framebuffer_data (&self->brightness_fb);
   clear_framebuffer_data (&self->mask_fb);
+  self->raw_bg_w = 0;
+  self->raw_bg_h = 0;
 
   /* we keep a back pointer here, to avoid going through the ActorMeta */
   self->actor = clutter_actor_meta_get_actor (meta);
@@ -747,6 +860,36 @@ paint_background (FbBlurEffect      *self,
                                         0, 0,
                                         transformed_width,
                                         transformed_height);
+
+  /* Overscanned unblurred background capture for exterior bezel refraction */
+  if (self->raw_bg_fb.framebuffer && self->raw_bg_fb.pipeline &&
+      self->raw_bg_w > 0 && self->raw_bg_h > 0)
+    {
+      g_autoptr (ClutterPaintNode) raw_node = NULL;
+      g_autoptr (ClutterPaintNode) raw_blit = NULL;
+
+      raw_node =
+        clutter_layer_node_new_to_framebuffer (self->raw_bg_fb.framebuffer,
+                                               self->raw_bg_fb.pipeline);
+      clutter_paint_node_set_static_name (raw_node, "FbBlurEffect (raw_bg)");
+      clutter_paint_node_add_child (node, raw_node);
+      clutter_paint_node_add_rectangle (raw_node,
+                                        &(ClutterActorBox) {
+                                          0.f, 0.f,
+                                          (float) self->raw_bg_w,
+                                          (float) self->raw_bg_h,
+                                        });
+
+      raw_blit = clutter_blit_node_new (src);
+      clutter_paint_node_set_static_name (raw_blit, "FbBlurEffect (raw_blit)");
+      clutter_paint_node_add_child (raw_node, raw_blit);
+      clutter_blit_node_add_blit_rectangle (CLUTTER_BLIT_NODE (raw_blit),
+                                            self->raw_px0,
+                                            self->raw_py0,
+                                            0, 0,
+                                            (float) self->raw_bg_w,
+                                            (float) self->raw_bg_h);
+    }
 }
 
 /* Pipelines used to be built in init(), but the CoglContext is only reachable
@@ -757,6 +900,7 @@ ensure_pipelines (FbBlurEffect        *self,
 {
   if (G_LIKELY (self->actor_fb.pipeline &&
                 self->background_fb.pipeline &&
+                self->raw_bg_fb.pipeline &&
                 self->brightness_fb.pipeline &&
                 self->mask_fb.pipeline))
     return TRUE;
@@ -769,16 +913,19 @@ ensure_pipelines (FbBlurEffect        *self,
 
   g_clear_object (&self->actor_fb.pipeline);
   g_clear_object (&self->background_fb.pipeline);
+  g_clear_object (&self->raw_bg_fb.pipeline);
   g_clear_object (&self->brightness_fb.pipeline);
   g_clear_object (&self->mask_fb.pipeline);
 
   self->actor_fb.pipeline = create_base_pipeline (self->cogl_context);
   self->background_fb.pipeline = create_base_pipeline (self->cogl_context);
+  self->raw_bg_fb.pipeline = create_base_pipeline (self->cogl_context);
   self->brightness_fb.pipeline = create_brightness_pipeline (self->cogl_context);
   self->mask_fb.pipeline = create_mask_pipeline (self->cogl_context);
 
   if (!self->actor_fb.pipeline || !self->background_fb.pipeline ||
-      !self->brightness_fb.pipeline || !self->mask_fb.pipeline)
+      !self->raw_bg_fb.pipeline || !self->brightness_fb.pipeline ||
+      !self->mask_fb.pipeline)
     return FALSE;
 
   self->brightness_uniform =
@@ -789,8 +936,14 @@ ensure_pipelines (FbBlurEffect        *self,
     cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_curve");
   self->mask_size_uniform =
     cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_size");
+  self->mask_raw_uv_uniform =
+    cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_raw_uv");
   self->mask_glass_uniform =
     cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_glass");
+  self->mask_has_raw_uniform =
+    cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_has_raw");
+  self->mask_bright_uniform =
+    cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_bright");
 
   return TRUE;
 }
@@ -814,7 +967,9 @@ update_framebuffers (FbBlurEffect       *self,
             update_mask_fbo (self, width, height, downscale_factor);
 
   if (self->mode == FB_BLUR_MODE_BACKGROUND)
-    updated = updated && update_background_fbo (self, width, height);
+    updated = updated &&
+              update_background_fbo (self, width, height) &&
+              update_raw_bg_fbo (self, paint_context, source_actor_box);
 
   self->tex_width = width;
   self->tex_height = height;
@@ -1006,11 +1161,13 @@ fb_blur_effect_finalize (GObject *object)
 
   clear_framebuffer_data (&self->actor_fb);
   clear_framebuffer_data (&self->background_fb);
+  clear_framebuffer_data (&self->raw_bg_fb);
   clear_framebuffer_data (&self->brightness_fb);
   clear_framebuffer_data (&self->mask_fb);
 
   g_clear_object (&self->actor_fb.pipeline);
   g_clear_object (&self->background_fb.pipeline);
+  g_clear_object (&self->raw_bg_fb.pipeline);
   g_clear_object (&self->brightness_fb.pipeline);
   g_clear_object (&self->mask_fb.pipeline);
 
@@ -1160,7 +1317,14 @@ fb_blur_effect_init (FbBlurEffect *self)
   self->mask_geom_uniform = -1;
   self->mask_curve_uniform = -1;
   self->mask_size_uniform = -1;
+  self->mask_raw_uv_uniform = -1;
   self->mask_glass_uniform = -1;
+  self->mask_has_raw_uniform = -1;
+  self->mask_bright_uniform = -1;
+  self->raw_uv[0] = 1.f;
+  self->raw_uv[1] = 1.f;
+  self->raw_uv[2] = 0.f;
+  self->raw_uv[3] = 0.f;
 }
 
 FbBlurEffect *

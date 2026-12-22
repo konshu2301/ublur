@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FrostBlur — Liquid Glass Shader Playground</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #161920;
+    --panel-2: #1d212b;
+    --border: rgba(255,255,255,0.08);
+    --text: #e8ecf2;
+    --muted: #8b95a7;
+    --accent: #3b82f6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; }
+  .app { display: grid; grid-template-columns: 330px 1fr; grid-template-rows: 1fr auto; height: 100vh; }
+
+  /* Sidebar */
+  .sidebar {
+    grid-row: 1 / 3;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-header {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-header h1 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+  .sidebar-header p { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .controls {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .controls::-webkit-scrollbar { width: 6px; }
+  .controls::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+
+  .group { display: flex; flex-direction: column; gap: 8px; }
+  .group-title {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover { background: #262c3a; }
+  .btn.active { background: rgba(59,130,246,0.22); border-color: rgba(59,130,246,0.7); color: #fff; }
+  .row-btns { display: flex; gap: 6px; }
+  .row-btns .btn { flex: 1; }
+
+  .ctrl { display: flex; flex-direction: column; gap: 3px; }
+  .ctrl-top { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; }
+  .ctrl-top .val { font-family: var(--mono); font-size: 11px; color: #a5b4fc; }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+  }
+  .toggle-row {
+    display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;
+    cursor: pointer;
+  }
+  .toggle-row input { accent-color: var(--accent); width: 14px; height: 14px; }
+
+  /* Main Stage */
+  .stage {
+    position: relative;
+    overflow: hidden;
+    background: #0b0d11;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas#gl { width: 100%; height: 100%; display: block; cursor: grab; }
+  canvas#gl:active { cursor: grabbing; }
+  .stage-bar {
+    position: absolute;
+    top: 12px; left: 12px; right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .stage-bar .pill-group {
+    pointer-events: auto;
+    display: flex; gap: 4px;
+    background: rgba(15,17,21,0.78);
+    backdrop-filter: blur(10px);
+    padding: 4px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+  }
+  .hint {
+    pointer-events: none;
+    font-size: 11px;
+    color: rgba(255,255,255,0.72);
+    background: rgba(15,17,21,0.68);
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+
+  /* Bottom Prompt Output */
+  .prompt-box {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .prompt-text {
+    flex: 1;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: #cbd5e1;
+    line-height: 1.45;
+    max-height: 68px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+  }
+  .copy-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .copy-btn:hover { background: #2563eb; }
+  .copy-btn.copied { background: #10b981; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>FrostBlur Liquid Glass Lab</h1>
+      <p>Exact GLSL shader preview — drag the glass card</p>
+    </div>
+    <div class="controls">
+      <div class="group">
+        <div class="group-title">Presets &amp; Config</div>
+        <div class="presets" id="presets">
+          <button class="btn active" data-preset="current">Figma D33 Pill</button>
+          <button class="btn" data-preset="figmaCapsule">Figma D100 Cap</button>
+          <button class="btn" data-preset="tahoeClear">Tahoe Clear</button>
+          <button class="btn" data-preset="tahoeFrost">Tahoe Frost</button>
+          <button class="btn" data-preset="liquidPrism">Liquid Prism</button>
+          <button class="btn" data-preset="dockPill">Dock Pill</button>
+        </div>
+        <div class="row-btns">
+          <button class="btn" id="btnReset" title="Reset all sliders to defaults">Reset</button>
+          <button class="btn" id="btnExport" title="Download current settings as JSON">Export JSON</button>
+          <button class="btn" id="btnImport" title="Import settings from a JSON file">Import JSON</button>
+          <input type="file" id="fileImport" accept="application/json,.json" style="display:none" />
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Refraction &amp; Meniscus</div>
+        <div class="row-btns">
+          <button class="btn active" id="modeConcave">Concave (+spread)</button>
+          <button class="btn" id="modeConvex">Convex (-pull)</button>
+        </div>
+        <div id="grp-refraction"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Chromatic Dispersion</div>
+        <div id="grp-dispersion"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Clarity, Frost &amp; Tone</div>
+        <div id="grp-clarity"></div>
+        <label class="toggle-row">
+          <span>Adaptive luminance</span>
+          <input type="checkbox" id="chkAdaptive" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Show text inside glass</span>
+          <input type="checkbox" id="chkOverlayText" checked />
+        </label>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Rim &amp; Inner Shadow</div>
+        <div id="grp-rim"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Backdrop Shadow</div>
+        <div id="grp-shadow"></div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Geometry</div>
+        <div class="row-btns" id="shapes">
+          <button class="btn active" data-shape="card">392×138</button>
+          <button class="btn" data-shape="capsule">92×138</button>
+          <button class="btn" data-shape="dock">Dock</button>
+          <button class="btn" data-shape="circle">Circle</button>
+        </div>
+        <div id="grp-geom"></div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <canvas id="gl"></canvas>
+    <div class="stage-bar">
+      <div class="pill-group" id="bgs">
+        <button class="btn active" data-bg="editor">Code Editor</button>
+        <button class="btn" data-bg="tahoe">Tahoe Blue</button>
+        <button class="btn" data-bg="vivid">Vivid Sunset</button>
+        <button class="btn" data-bg="light">Light Grid</button>
+      </div>
+      <div class="hint">Drag glass over text/edges to test bending &amp; ghosting</div>
+    </div>
+  </main>
+
+  <footer class="prompt-box">
+    <div class="prompt-text" id="promptOut"></div>
+    <button class="copy-btn" id="copyBtn">Copy Apply Prompt</button>
+  </footer>
+</div>
+
+<script>
+const DEFAULTS = {
+  refractSign: -1,      // -1 convex dome lens (measured Figma Glass baseline)
+  depthRatio: 0.33,     // 0.01..1.00 of min(w,h)/2 (Figma Depth: 33)
+  maxDepth: 120,        // uncapped enough for full 138px capsule dome
+  slopePow: 1.00,       // circular/spherical dome curvature
+  slopeGain: 1.35,      // lens normal tilt
+  thick: 48,            // ray refraction amplitude (px)
+  iorCenter: 1.500,
+  iorSpread: 0.120,     // smooth spectral dispersion span
+  satCenter: 1.02,
+  satEdge: 1.28,
+  lensMix: 1.0,         // 1.0 = pure single-image glass (zero ghost)
+  blurPx: 0,            // Figma Frost: 0 baseline (post-refraction)
+  tintAlpha: 0.02,
+  adaptive: true,
+  overlayText: true,
+  fresnel: 0.38,
+  keyLobe: 0.60,        // Figma Light: 60% at -45°
+  bounceLobe: 0.32,
+  baseRim: 0.06,
+  rimWidth: 1.15,
+  innerShadow: 0.18,
+  prismTint: 0.02,
+  shadowOpacity: 0.28,
+  shadowBlur: 28,
+  shadowOffsetY: 10,
+  shadowSpread: 0,
+  cornerRadius: 46,
+  cornerSmoothing: 0.60,
+  shape: 'card',
+  bg: 'tahoe'
+};
+
+const PRESETS = {
+  current: { ...DEFAULTS },
+  figmaCapsule: {
+    ...DEFAULTS,
+    shape: 'capsule', cornerRadius: 46,
+    refractSign: -1, depthRatio: 1.00, maxDepth: 160, slopePow: 1.0, slopeGain: 1.55, thick: 96,
+    iorCenter: 1.50, iorSpread: 0.16, satCenter: 1.02, satEdge: 1.30,
+    lensMix: 1.0, blurPx: 0, tintAlpha: 0.01, adaptive: false,
+    fresnel: 0.38, keyLobe: 0.60, bounceLobe: 0.34, baseRim: 0.05, rimWidth: 1.15,
+    innerShadow: 0.22, prismTint: 0.02
+  },
+  tahoeClear: {
+    ...DEFAULTS,
+    refractSign: -1, depthRatio: 0.33, maxDepth: 120, slopePow: 1.15, slopeGain: 1.30, thick: 42,
+    iorCenter: 1.50, iorSpread: 0.08, satCenter: 1.05, satEdge: 1.30,
+    lensMix: 1.0, blurPx: 0, tintAlpha: 0.04, adaptive: true,
+    fresnel: 0.36, keyLobe: 0.58, bounceLobe: 0.30, baseRim: 0.07, rimWidth: 1.05,
+    innerShadow: 0.16, prismTint: 0.01
+  },
+  tahoeFrost: {
+    ...DEFAULTS,
+    refractSign: -1, depthRatio: 0.33, maxDepth: 120, slopePow: 1.15, slopeGain: 1.25, thick: 38,
+    iorCenter: 1.50, iorSpread: 0.06, satCenter: 1.08, satEdge: 1.32,
+    lensMix: 1.0, blurPx: 9, tintAlpha: 0.08, adaptive: true,
+    fresnel: 0.32, keyLobe: 0.52, bounceLobe: 0.26, baseRim: 0.08, rimWidth: 1.0,
+    innerShadow: 0.16, prismTint: 0.01
+  },
+  liquidPrism: {
+    ...DEFAULTS,
+    refractSign: -1, depthRatio: 0.68, maxDepth: 160, slopePow: 1.05, slopeGain: 1.48, thick: 72,
+    iorCenter: 1.52, iorSpread: 0.20, satCenter: 1.06, satEdge: 1.55,
+    lensMix: 1.0, blurPx: 0, tintAlpha: 0.02, adaptive: false,
+    fresnel: 0.42, keyLobe: 0.62, bounceLobe: 0.38, baseRim: 0.08, rimWidth: 1.25,
+    innerShadow: 0.22, prismTint: 0.12
+  },
+  dockPill: {
+    ...DEFAULTS,
+    shape: 'dock', cornerRadius: 39,
+    refractSign: -1, depthRatio: 0.55, maxDepth: 120, slopePow: 1.10, slopeGain: 1.35, thick: 44,
+    iorCenter: 1.50, iorSpread: 0.09, satCenter: 1.05, satEdge: 1.38,
+    lensMix: 1.0, blurPx: 5, tintAlpha: 0.06, adaptive: true,
+    fresnel: 0.38, keyLobe: 0.56, bounceLobe: 0.30, baseRim: 0.08, rimWidth: 1.1,
+    innerShadow: 0.20, prismTint: 0.02
+  }
+};
+
+const SHAPES = {
+  card:    { w: 392, h: 138, r: 69 },
+  capsule: { w: 92,  h: 138, r: 46 },
+  pill:    { w: 380, h: 96,  r: 48 },
+  dock:    { w: 620, h: 78,  r: 39 },
+  circle:  { w: 180, h: 180, r: 90 }
+};
+
+const state = { ...DEFAULTS };
+let glassPos = { x: 0.5, y: 0.52 }; // normalized canvas center
+
+const SLIDER_GROUPS = {
+  'grp-refraction': [
+    ['depthRatio', 'Depth (bevel)', 0.01, 1.00, 0.01, v => `${Math.round(v*100)}%`],
+    ['maxDepth',   'Max Depth (px)', 8, 220, 2, v => `${v}px`],
+    ['slopePow',   'Dome Curve', 0.6, 2.6, 0.05, v => v.toFixed(2)],
+    ['slopeGain',  'Slope Gain', 0.2, 2.4, 0.05, v => v.toFixed(2)],
+    ['thick',      'Refraction (px)', 0, 140, 1, v => `${v}px`],
+  ],
+  'grp-dispersion': [
+    ['iorCenter', 'IOR Center', 1.25, 1.75, 0.005, v => v.toFixed(3)],
+    ['iorSpread', 'IOR Spread (Δ)', 0.0, 0.30, 0.005, v => v.toFixed(3)],
+    ['satCenter', 'Sat Center', 0.8, 1.6, 0.02, v => `${v.toFixed(2)}×`],
+    ['satEdge',   'Sat Edge', 0.8, 2.2, 0.02, v => `${v.toFixed(2)}×`],
+  ],
+  'grp-clarity': [
+    ['lensMix',   'Clarity (lens_mix)', 0.0, 1.0, 0.02, v => `${Math.round(v*100)}%`],
+    ['blurPx',    'Frost Blur', 0, 22, 0.5, v => `${v.toFixed(1)}px`],
+    ['tintAlpha', 'Tint Alpha', 0.0, 0.35, 0.01, v => v.toFixed(2)],
+  ],
+  'grp-rim': [
+    ['fresnel',     'Fresnel Sheen', 0.0, 0.8, 0.01, v => v.toFixed(2)],
+    ['keyLobe',     'Key Highlight', 0.0, 1.0, 0.02, v => v.toFixed(2)],
+    ['bounceLobe',  'Bounce Highlight', 0.0, 0.8, 0.02, v => v.toFixed(2)],
+    ['baseRim',     'Base Rim', 0.0, 0.30, 0.01, v => v.toFixed(2)],
+    ['rimWidth',    'Rim Width (px)', 0.5, 2.5, 0.05, v => `${v.toFixed(2)}px`],
+    ['innerShadow', 'Inner Shadow', 0.0, 0.45, 0.01, v => v.toFixed(2)],
+    ['prismTint',   'Rim Prism Tint', 0.0, 0.30, 0.01, v => v.toFixed(2)],
+  ],
+  'grp-shadow': [
+    ['shadowOpacity', 'Shadow Opacity', 0.0, 0.85, 0.01, v => v.toFixed(2)],
+    ['shadowBlur',    'Shadow Blur (px)', 0, 64, 1, v => `${v}px`],
+    ['shadowOffsetY', 'Shadow Offset Y', -20, 40, 1, v => `${v}px`],
+    ['shadowSpread',  'Shadow Spread', -16, 20, 1, v => `${v}px`],
+  ],
+  'grp-geom': [
+    ['cornerRadius',    'Corner Radius', 0, 90, 1, v => `${v}px`],
+    ['cornerSmoothing', 'Corner Smooth', 0.0, 1.0, 0.05, v => v.toFixed(2)],
+  ]
+};
+
+const sliderRefs = {};
+for (const [id, items] of Object.entries(SLIDER_GROUPS)) {
+  const host = document.getElementById(id);
+  for (const [key, label, min, max, step, fmt] of items) {
+    const wrap = document.createElement('div');
+    wrap.className = 'ctrl';
+    wrap.innerHTML = `<div class="ctrl-top"><span>${label}</span><span class="val" id="val-${key}">${fmt(state[key])}</span></div>
+      <input type="range" id="in-${key}" min="${min}" max="${max}" step="${step}" value="${state[key]}" />`;
+    host.appendChild(wrap);
+    const input = wrap.querySelector('input');
+    const valEl = wrap.querySelector('.val');
+    sliderRefs[key] = { input, valEl, fmt };
+    input.addEventListener('input', () => {
+      state[key] = parseFloat(input.value);
+      valEl.textContent = fmt(state[key]);
+      updatePrompt();
+    });
+  }
+}
+
+function syncUI() {
+  for (const [key, ref] of Object.entries(sliderRefs)) {
+    ref.input.value = state[key];
+    ref.valEl.textContent = ref.fmt(state[key]);
+  }
+  document.getElementById('modeConcave').classList.toggle('active', state.refractSign > 0);
+  document.getElementById('modeConvex').classList.toggle('active', state.refractSign < 0);
+  document.getElementById('chkAdaptive').checked = state.adaptive;
+  document.getElementById('chkOverlayText').checked = state.overlayText;
+  document.querySelectorAll('#shapes .btn').forEach(b => b.classList.toggle('active', b.dataset.shape === state.shape));
+  document.querySelectorAll('#bgs .btn').forEach(b => b.classList.toggle('active', b.dataset.bg === state.bg));
+}
+
+document.getElementById('modeConcave').onclick = () => { state.refractSign = 1; syncUI(); updatePrompt(); };
+document.getElementById('modeConvex').onclick = () => { state.refractSign = -1; syncUI(); updatePrompt(); };
+document.getElementById('chkAdaptive').onchange = e => { state.adaptive = e.target.checked; updatePrompt(); };
+document.getElementById('chkOverlayText').onchange = e => { state.overlayText = e.target.checked; };
+
+document.querySelectorAll('#presets .btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('#presets .btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    Object.assign(state, PRESETS[btn.dataset.preset]);
+    syncUI();
+    updatePrompt();
+  };
+});
+
+document.querySelectorAll('#shapes .btn').forEach(btn => {
+  btn.onclick = () => {
+    state.shape = btn.dataset.shape;
+    state.cornerRadius = SHAPES[state.shape].r;
+    syncUI();
+    updatePrompt();
+  };
+});
+
+document.querySelectorAll('#bgs .btn').forEach(btn => {
+  btn.onclick = () => {
+    state.bg = btn.dataset.bg;
+    rebuildBackgroundTexture();
+    syncUI();
+  };
+});
+
+// Reset, Export JSON, Import JSON
+document.getElementById('btnReset').onclick = () => {
+  Object.assign(state, DEFAULTS);
+  document.querySelectorAll('#presets .btn').forEach(b => b.classList.toggle('active', b.dataset.preset === 'current'));
+  rebuildBackgroundTexture();
+  syncUI();
+  updatePrompt();
+};
+
+document.getElementById('btnExport').onclick = () => {
+  const payload = { version: 1, name: 'frostblur-liquid-glass-preset', settings: { ...state } };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `liquid-glass-preset-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+const fileImport = document.getElementById('fileImport');
+document.getElementById('btnImport').onclick = () => fileImport.click();
+fileImport.onchange = e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      const incoming = data && typeof data.settings === 'object' ? data.settings : data;
+      if (!incoming || typeof incoming !== 'object') throw new Error('Invalid JSON');
+      for (const k of Object.keys(DEFAULTS)) {
+        if (k in incoming && typeof incoming[k] === typeof DEFAULTS[k]) state[k] = incoming[k];
+      }
+      document.querySelectorAll('#presets .btn').forEach(b => b.classList.remove('active'));
+      rebuildBackgroundTexture();
+      syncUI();
+      updatePrompt();
+    } catch {
+      alert('Invalid preset JSON file.');
+    } finally {
+      fileImport.value = '';
+    }
+  };
+  reader.readAsText(file);
+};
+
+// Prompt output
+const promptOut = document.getElementById('promptOut');
+function updatePrompt() {
+  const diffs = [];
+  if (state.refractSign !== DEFAULTS.refractSign) diffs.push(`refraction mode=${state.refractSign > 0 ? 'concave (+refract)' : 'convex (-refract)'}`);
+  const keys = [
+    ['depthRatio', 'depthRatio'], ['maxDepth', 'maxDepth'], ['slopePow', 'slopePow'],
+    ['slopeGain', 'slopeGain'], ['thick', 'thick'], ['iorCenter', 'IOR'],
+    ['iorSpread', 'IOR_spread'], ['satCenter', 'satCenter'], ['satEdge', 'satEdge'],
+    ['lensMix', 'lens_mix'], ['blurPx', 'blurRadius'], ['tintAlpha', 'tintAlpha'],
+    ['fresnel', 'fresnel'], ['keyLobe', 'keyLobe'], ['bounceLobe', 'bounceLobe'],
+    ['baseRim', 'baseRim'], ['rimWidth', 'rimWidth'], ['innerShadow', 'innerShadow'],
+    ['prismTint', 'prismTint'], ['shadowOpacity', 'shadowOpacity'], ['shadowBlur', 'shadowBlur'],
+    ['shadowOffsetY', 'shadowOffsetY'], ['shadowSpread', 'shadowSpread'],
+    ['cornerRadius', 'cornerRadius'], ['cornerSmoothing', 'cornerSmoothing']
+  ];
+  for (const [k, name] of keys) {
+    if (Math.abs(state[k] - DEFAULTS[k]) > 1e-4) diffs.push(`${name}=${state[k]}`);
+  }
+  if (state.adaptive !== DEFAULTS.adaptive) diffs.push(`adaptive=${state.adaptive}`);
+  promptOut.textContent = diffs.length
+    ? `Apply these FrostBlur shader values to rounded-blur-effect.c and rebuild: ${diffs.join(', ')}.`
+    : 'Matches current FrostBlur build. Adjust any slider or preset to generate an apply prompt.';
+}
+document.getElementById('copyBtn').onclick = () => {
+  navigator.clipboard.writeText(promptOut.textContent).then(() => {
+    const b = document.getElementById('copyBtn');
+    b.textContent = 'Copied!';
+    b.classList.add('copied');
+    setTimeout(() => { b.textContent = 'Copy Apply Prompt'; b.classList.remove('copied'); }, 1200);
+  });
+};
+
+// ===== Procedural Background Canvases (sharp + blurred) =====
+const bgCanvas = document.createElement('canvas');
+const bgCtx = bgCanvas.getContext('2d');
+const fgCanvas = document.createElement('canvas');
+const fgCtx = fgCanvas.getContext('2d');
+
+function drawBackground(w, h) {
+  bgCanvas.width = w; bgCanvas.height = h;
+  const ctx = bgCtx;
+  ctx.clearRect(0, 0, w, h);
+
+  if (state.bg === 'editor') {
+    ctx.fillStyle = '#181a1f';
+    ctx.fillRect(0, 0, w, h);
+    // Top bar with subtle forest-like gradient
+    const gTop = ctx.createLinearGradient(0, 0, w, 0);
+    gTop.addColorStop(0, '#2a3622'); gTop.addColorStop(0.5, '#3b4a2f'); gTop.addColorStop(1, '#263322');
+    ctx.fillStyle = gTop; ctx.fillRect(0, 0, w, 34);
+    ctx.fillStyle = '#e5e7eb'; ctx.font = '600 13px -apple-system, system-ui, sans-serif';
+    ctx.fillText('Tue Dec 22  11:01 PM', w - 165, 22);
+    ctx.fillText('Wi-Fi   100%', w - 265, 22);
+
+    // Code lines across full stage
+    ctx.fillStyle = '#1e2127'; ctx.fillRect(w * 0.34, 34, w * 0.66, h - 34);
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.beginPath(); ctx.moveTo(w * 0.34, 34); ctx.lineTo(w * 0.34, h); ctx.stroke();
+
+    const leftLines = [
+      'Switched to single-image raw_col glass',
+      'Zero blur-vs-sharp ghosting in center',
+      'edge lens_mix stops at 1.0 and rebuilds',
+      'Overscan captures 24px outside the pill',
+      'Liquid Glass v2 Implementation Plan',
+      'Concave spreading (+refract) smooth',
+    ];
+    ctx.font = '14px -apple-system, system-ui, sans-serif';
+    leftLines.forEach((line, i) => {
+      ctx.fillStyle = i === 4 ? '#f3f4f6' : '#c9d1d9';
+      ctx.fillText(line, 34, 120 + i * 54);
+    });
+    // Green pill button
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath(); ctx.roundRect(120, 440, 62, 28, 14); ctx.fill();
+    ctx.fillStyle = '#052e16'; ctx.font = '600 12px monospace'; ctx.fillText('go', 143, 459);
+
+    const code = [
+      ['/* rounded-blur-effect.c — Liquid Glass v2 */', '#6b7280'],
+      ['#include "rounded-blur-effect.h"', '#e5a445'],
+      ['#include <math.h>', '#e5a445'],
+      ['', ''],
+      ['float depth = clamp(min(size.x, size.y) * 0.22, 10.0, 20.0);', '#7dd3fc'],
+      ['float t = clamp((dist + depth) / depth, 0.0, 1.0);', '#cbd5e1'],
+      ['float slope = pow(t, 2.20) * 1.05;', '#c4b5fd'],
+      ['vec3 N = normalize(vec3(n2 * slope, 1.0));', '#86efac'],
+      ['vec3 I = vec3(0.0, 0.0, -1.0);', '#cbd5e1'],
+      ['float thick = 20.0 * u_glass;', '#fca5a5'],
+      ['vec2 off0 = refract(I, N, 1.0 / 1.470).xy * thick / size;', '#93c5fd'],
+      ['vec2 off3 = refract(I, N, 1.0 / 1.512).xy * thick / size;', '#93c5fd'],
+      ['vec2 off6 = refract(I, N, 1.0 / 1.555).xy * thick / size;', '#93c5fd'],
+      ['vec3 col = mix(blur_col, raw_col, u_glass);', '#fde68a'],
+      ['float fresnel = (0.04 + 0.96 * pow(1.0 - cosT, 5.0)) * 0.36;', '#f9a8d4'],
+      ['cogl_color_out.rgb = clamp(col + spec, 0.0, a) * m;', '#86efac'],
+    ];
+    ctx.font = '13.5px ui-monospace, Menlo, monospace';
+    code.forEach(([txt, color], i) => {
+      const y = 92 + i * 28;
+      ctx.fillStyle = '#4b5563'; ctx.fillText(String(i + 1).padStart(2, ' '), w * 0.36, y);
+      if (txt) { ctx.fillStyle = color; ctx.fillText(txt, w * 0.36 + 34, y); }
+    });
+  } else if (state.bg === 'tahoe') {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#58b4e8'); g.addColorStop(0.42, '#0ea5e9');
+    g.addColorStop(0.75, '#0369a1'); g.addColorStop(1, '#7dd3fc');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    // Flowing white-blue ribbon like Apple Tahoe screenshot
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(-20, h * 0.72);
+    ctx.bezierCurveTo(w * 0.3, h * 0.15, w * 0.65, h * 0.9, w + 20, h * 0.25); ctx.stroke();
+    ctx.strokeStyle = 'rgba(186,230,253,0.45)'; ctx.lineWidth = 42;
+    ctx.beginPath(); ctx.moveTo(-20, h * 0.62);
+    ctx.bezierCurveTo(w * 0.28, h * 0.05, w * 0.68, h * 0.85, w + 20, h * 0.18); ctx.stroke();
+    // Crisp dark text right across center to test refraction
+    ctx.fillStyle = '#0f172a'; ctx.font = '600 32px -apple-system, system-ui, sans-serif';
+    ctx.fillText('Mon Jun 10   9:41 AM   Safari   Finder', w * 0.14, h * 0.42);
+    ctx.font = '600 22px -apple-system, system-ui, sans-serif';
+    ctx.fillText('Liquid Glass Refraction Test — 1234567890', w * 0.18, h * 0.62);
+  } else if (state.bg === 'vivid') {
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, '#0f172a'); g.addColorStop(0.35, '#7c3aed');
+    g.addColorStop(0.68, '#ec4899'); g.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 6; i++) {
+      const r = 90 + i * 45;
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.16)' : 'rgba(56,189,248,0.22)';
+      ctx.beginPath(); ctx.arc(w * (0.2 + i * 0.13), h * (0.35 + (i % 2) * 0.3), r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#fff'; ctx.font = '700 40px -apple-system, system-ui, sans-serif';
+    ctx.fillText('CHROMATIC DISPERSION', w * 0.16, h * 0.52);
+  } else {
+    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(15,23,42,0.12)'; ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y < h; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    ctx.fillStyle = '#0f172a'; ctx.font = '700 28px -apple-system, system-ui, sans-serif';
+    ctx.fillText('Typography Edge Test — ABCDEFG 0123456', w * 0.12, h * 0.44);
+    ctx.fillStyle = '#2563eb'; ctx.fillRect(w * 0.12, h * 0.55, w * 0.35, 16);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(w * 0.52, h * 0.55, w * 0.35, 16);
+  }
+}
+
+function drawOverlayText(w, h, cx, cy, cw, ch) {
+  fgCanvas.width = w; fgCanvas.height = h;
+  const ctx = fgCtx;
+  ctx.clearRect(0, 0, w, h);
+  if (!state.overlayText) return;
+  const textCol = state.bg === 'light' ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.94)';
+  const subCol = state.bg === 'light' ? 'rgba(15,23,42,0.58)' : 'rgba(255,255,255,0.65)';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (state.shape === 'card') {
+    ctx.fillStyle = textCol; ctx.font = '600 22px -apple-system, system-ui, sans-serif';
+    ctx.fillText('No Notifications', cx, cy - 10);
+    ctx.fillStyle = subCol; ctx.font = '500 13px -apple-system, system-ui, sans-serif';
+    ctx.fillText('Tuesday, December 22  •  Liquid Glass v2', cx, cy + 18);
+  } else if (state.shape === 'pill') {
+    ctx.fillStyle = textCol; ctx.font = '600 18px -apple-system, system-ui, sans-serif';
+    ctx.fillText('Wi-Fi  •  vivo1901', cx, cy);
+  } else if (state.shape === 'dock') {
+    const colors = ['#f97316','#22c55e','#3b82f6','#a855f7','#ec4899','#eab308','#06b6d4','#f43f5e','#6366f1'];
+    const n = colors.length;
+    const gap = Math.min(62, (cw - 60) / n);
+    for (let i = 0; i < n; i++) {
+      const ix = cx - ((n - 1) * gap) / 2 + i * gap;
+      ctx.fillStyle = colors[i];
+      ctx.beginPath(); ctx.roundRect(ix - 21, cy - 21, 42, 42, 11); ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = textCol; ctx.font = '600 22px -apple-system, system-ui, sans-serif';
+    ctx.fillText('Aa', cx, cy);
+  }
+}
+
+// ===== WebGL Exact FrostBlur Shader =====
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+
+const VS = `
+attribute vec2 a_pos;
+varying vec2 v_uv;
+void main() {
+  v_uv = a_pos * 0.5 + 0.5;
+  v_uv.y = 1.0 - v_uv.y;
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}`;
+
+const FS = `
+precision highp float;
+varying vec2 v_uv;
+uniform sampler2D u_raw;
+uniform sampler2D u_fg;
+uniform vec2 u_res;
+uniform vec2 u_center;
+uniform vec2 u_size;
+uniform vec4 u_geom;
+uniform vec4 u_curve;
+uniform float u_refractSign;
+uniform float u_depthRatio;
+uniform float u_maxDepth;
+uniform float u_slopePow;
+uniform float u_slopeGain;
+uniform float u_thick;
+uniform float u_iorCenter;
+uniform float u_iorSpread;
+uniform float u_satCenter;
+uniform float u_satEdge;
+uniform float u_lensMix;
+uniform float u_blurPx;
+uniform float u_tintAlpha;
+uniform float u_adaptive;
+uniform float u_fresnel;
+uniform float u_keyLobe;
+uniform float u_bounceLobe;
+uniform float u_baseRim;
+uniform float u_rimWidth;
+uniform float u_innerShadow;
+uniform float u_prismTint;
+uniform float u_shadowOpacity;
+uniform float u_shadowBlur;
+uniform float u_shadowOffsetY;
+uniform float u_shadowSpread;
+
+float fb_sd_squircle(vec2 pos, vec2 size, vec4 geom, vec4 curve) {
+  vec2 q = min(pos, size - pos);
+  float u = min(q.x, q.y);
+  float v = max(q.x, q.y);
+  float r = geom.x;
+  float p = geom.y;
+  if (p <= 0.0) return -u;
+  if (v >= p) return -u;
+  if ((r - v) >= (r - u) * curve.z) return length(vec2(r - v, r - u)) - r;
+  float x0 = geom.z;
+  float y0 = geom.w;
+  float c1 = curve.x;
+  float c2 = curve.y;
+  float t = clamp((p - v) / max(p - x0, 0.0001), 0.0, 1.0);
+  for (int i = 0; i < 6; i++) {
+    float mt = 1.0 - t;
+    float bx = mt*mt*mt*p + 3.0*mt*mt*t*c1 + 3.0*mt*t*t*c2 + t*t*t*x0;
+    float by = t*t*t*y0;
+    float dx = 3.0*mt*mt*(c1 - p) + 6.0*mt*t*(c2 - c1) + 3.0*t*t*(x0 - c2);
+    float dy = 3.0*t*t*y0;
+    float ddx = 6.0*mt*(c2 - 2.0*c1 + p) + 6.0*t*(x0 - 2.0*c2 + c1);
+    float ddy = 6.0*t*y0;
+    float rx = bx - v;
+    float ry = by - u;
+    float f = rx * dx + ry * dy;
+    float df = dx * dx + dy * dy + rx * ddx + ry * ddy;
+    if (df > 0.00001) t = clamp(t - f / df, 0.0, 1.0);
+  }
+  float mt = 1.0 - t;
+  float bx = mt*mt*mt*p + 3.0*mt*mt*t*c1 + 3.0*mt*t*t*c2 + t*t*t*x0;
+  float by = t*t*t*y0;
+  float dx = 3.0*mt*mt*(c1 - p) + 6.0*mt*t*(c2 - c1) + 3.0*t*t*(x0 - c2);
+  float dy = 3.0*t*t*y0;
+  float d = length(vec2(v - bx, u - by));
+  float out_dot = -(v - bx) * dy + (u - by) * dx;
+  return (out_dot >= 0.0) ? d : -d;
+}
+
+vec3 sampleBlur(vec2 uv, float radiusPx) {
+  if (radiusPx < 0.25) return texture2D(u_raw, uv).rgb;
+  vec2 px = radiusPx / u_res;
+  vec3 acc = texture2D(u_raw, uv).rgb * 0.20;
+  float wsum = 0.20;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * 0.78539816;
+    vec2 dir = vec2(cos(a), sin(a));
+    acc += texture2D(u_raw, clamp(uv + dir * px * 0.6, 0.001, 0.999)).rgb * 0.06;
+    acc += texture2D(u_raw, clamp(uv + dir * px * 1.1, 0.001, 0.999)).rgb * 0.04;
+    wsum += 0.10;
+  }
+  return acc / wsum;
+}
+
+void main() {
+  vec2 screenPos = v_uv * u_res;
+  vec2 topLeft = u_center - u_size * 0.5;
+  vec2 pos = screenPos - topLeft;
+  vec3 bg = texture2D(u_raw, v_uv).rgb;
+
+  float dist = fb_sd_squircle(pos, u_size, u_geom, u_curve);
+  float m = 1.0 - smoothstep(-0.7, 0.7, dist);
+
+  // Soft floating outer drop shadow
+  float shadowDist = fb_sd_squircle(pos - vec2(0.0, u_shadowOffsetY), u_size, u_geom, u_curve) - u_shadowSpread;
+  float dropShadow = (1.0 - smoothstep(-2.0, max(u_shadowBlur, 0.001), shadowDist)) * u_shadowOpacity * (1.0 - m);
+  vec3 outCol = bg * (1.0 - dropShadow);
+
+  if (m > 0.001) {
+    // True continuous 3D dome-lens heightfield measured from Figma Glass:
+    // Depth scales bevel width up to half of min(width, height)
+    float halfMin = min(u_size.x, u_size.y) * 0.5;
+    float depth = clamp(halfMin * u_depthRatio, 2.0, min(halfMin, u_maxDepth));
+    float u = clamp(-dist / depth, 0.0, 1.0); // 0 at outer rim, 1 at flat center
+    float rInv = pow(1.0 - u, u_slopePow);     // 1 at rim, 0 at center
+    vec2 grad = vec2(
+      fb_sd_squircle(pos + vec2(1.0, 0.0), u_size, u_geom, u_curve) -
+      fb_sd_squircle(pos - vec2(1.0, 0.0), u_size, u_geom, u_curve),
+      fb_sd_squircle(pos + vec2(0.0, 1.0), u_size, u_geom, u_curve) -
+      fb_sd_squircle(pos - vec2(0.0, 1.0), u_size, u_geom, u_curve));
+    float glen = length(grad);
+    vec2 n2 = (glen > 0.0001) ? (grad / glen) : vec2(0.0, -1.0);
+
+    // Spherical dome normal: steep at rim, perfectly flat in center (zero kink)
+    float nz = sqrt(max(1.0 - rInv * rInv * 0.88, 0.06));
+    vec3 N = normalize(vec3(n2 * rInv * u_slopeGain, nz));
+    vec3 I = vec3(0.0, 0.0, -1.0);
+
+    float halfSpan = u_iorSpread * 0.5;
+    vec2 off0 = u_refractSign * refract(I, N, 1.0 / (u_iorCenter - halfSpan)).xy * u_thick / u_res;
+    vec2 off1 = u_refractSign * refract(I, N, 1.0 / (u_iorCenter - halfSpan * 0.66)).xy * u_thick / u_res;
+    vec2 off2 = u_refractSign * refract(I, N, 1.0 / (u_iorCenter - halfSpan * 0.33)).xy * u_thick / u_res;
+    vec2 off3 = u_refractSign * refract(I, N, 1.0 / (u_iorCenter)).xy * u_thick / u_res;
+    vec2 off4 = u_refractSign * refract(I, N, 1.0 / (u_iorCenter + halfSpan * 0.33)).xy * u_thick / u_res;
+    vec2 off5 = u_refractSign * refract(I, N, 1.0 / (u_iorCenter + halfSpan * 0.66)).xy * u_thick / u_res;
+    vec2 off6 = u_refractSign * refract(I, N, 1.0 / (u_iorCenter + halfSpan)).xy * u_thick / u_res;
+
+    // Post-refraction frost: blur follows the bent rays cleanly (matches Figma Frost)
+    vec3 raw_col;
+    if (u_blurPx > 0.25) {
+      raw_col = sampleBlur(clamp(v_uv + off0, 0.001, 0.999), u_blurPx) * vec3(0.42, 0.04, 0.00)
+              + sampleBlur(clamp(v_uv + off1, 0.001, 0.999), u_blurPx) * vec3(0.34, 0.16, 0.00)
+              + sampleBlur(clamp(v_uv + off2, 0.001, 0.999), u_blurPx) * vec3(0.20, 0.28, 0.00)
+              + sampleBlur(clamp(v_uv + off3, 0.001, 0.999), u_blurPx) * vec3(0.00, 0.36, 0.10)
+              + sampleBlur(clamp(v_uv + off4, 0.001, 0.999), u_blurPx) * vec3(0.00, 0.16, 0.30)
+              + sampleBlur(clamp(v_uv + off5, 0.001, 0.999), u_blurPx) * vec3(0.00, 0.00, 0.38)
+              + sampleBlur(clamp(v_uv + off6, 0.001, 0.999), u_blurPx) * vec3(0.04, 0.00, 0.22);
+    } else {
+      raw_col = texture2D(u_raw, clamp(v_uv + off0, 0.001, 0.999)).rgb * vec3(0.42, 0.04, 0.00)
+              + texture2D(u_raw, clamp(v_uv + off1, 0.001, 0.999)).rgb * vec3(0.34, 0.16, 0.00)
+              + texture2D(u_raw, clamp(v_uv + off2, 0.001, 0.999)).rgb * vec3(0.20, 0.28, 0.00)
+              + texture2D(u_raw, clamp(v_uv + off3, 0.001, 0.999)).rgb * vec3(0.00, 0.36, 0.10)
+              + texture2D(u_raw, clamp(v_uv + off4, 0.001, 0.999)).rgb * vec3(0.00, 0.16, 0.30)
+              + texture2D(u_raw, clamp(v_uv + off5, 0.001, 0.999)).rgb * vec3(0.00, 0.00, 0.38)
+              + texture2D(u_raw, clamp(v_uv + off6, 0.001, 0.999)).rgb * vec3(0.04, 0.00, 0.22);
+    }
+
+    vec3 blur_col = sampleBlur(v_uv, u_blurPx);
+    if (u_adaptive > 0.5) {
+      float rl = dot(raw_col, vec3(0.2126, 0.7152, 0.0722));
+      float ad = mix(1.06, 0.92, smoothstep(0.10, 0.75, rl));
+      raw_col = raw_col * ad + vec3(0.015 * (1.0 - smoothstep(0.0, 0.28, rl)));
+    }
+    vec3 col = mix(blur_col, raw_col, u_lensMix);
+    // Minimal glass surface tint
+    col = mix(col, vec3(0.16, 0.16, 0.18), u_tintAlpha);
+
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col = max(vec3(0.0), mix(vec3(luma), col, mix(u_satCenter, u_satEdge, smoothstep(0.20, 0.95, rInv))));
+
+    float cosT = clamp(N.z, 0.0, 1.0);
+    float fres = (0.04 + 0.96 * pow(1.0 - cosT, 5.0)) * u_fresnel;
+    vec2 light_dir = normalize(vec2(-0.7071, -0.7071)); // Figma -45 deg
+    float key_lobe = pow(max(dot(n2, light_dir), 0.0), 2.30);
+    float bounce_lobe = pow(max(dot(n2, -light_dir), 0.0), 2.50);
+    float rim = smoothstep(-u_rimWidth, -0.10, dist) * (1.0 - smoothstep(-0.10, 0.50, dist));
+    float bevel_sheen = fres * smoothstep(-depth, 0.0, dist) * 0.44;
+    // 3-layer Figma bipolar inner shading measured from dark pill luminance profiles:
+    //   1) Near (-45°) inner bevel shadow (darkens behind key rim: luma 35 -> 30)
+    //   2) Opposite (+135°) inner caustic bounce glow (lifts inside bounce rim: luma 35 -> 39)
+    //   3) Asymmetric dual-lobe hairline specular rim (-45° peak + +135° secondary peak)
+    float bevelBand = smoothstep(0.04, 0.88, rInv) * (1.0 - smoothstep(0.92, 1.0, rInv));
+    float dirKey = max(0.0, dot(n2, light_dir));
+    float dirBounce = max(0.0, dot(n2, -light_dir));
+    float bevel_depth = smoothstep(2.0, 28.0, depth);
+    float inner_shadow = bevelBand * (0.25 + 0.75 * dirKey) * u_innerShadow * bevel_depth;
+    float inner_bounce = bevelBand * dirBounce * (u_innerShadow * 0.62) * bevel_depth;
+    float spec = rim * (u_baseRim + u_keyLobe * key_lobe + u_bounceLobe * bounce_lobe) + bevel_sheen;
+    vec3 prism = vec3(1.0 + u_prismTint * n2.x, 1.0, 1.0 - u_prismTint * n2.x);
+    col = col * (1.0 - inner_shadow) + vec3(inner_bounce) + prism * spec;
+
+    outCol = mix(outCol, clamp(col, 0.0, 1.0), m);
+  }
+
+  vec4 fg = texture2D(u_fg, v_uv);
+  outCol = mix(outCol, fg.rgb, fg.a);
+  gl_FragColor = vec4(outCol, 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+const aPos = gl.getAttribLocation(prog, 'a_pos');
+gl.enableVertexAttribArray(aPos);
+gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+function makeTex() {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  return t;
+}
+const rawTex = makeTex();
+const fgTex = makeTex();
+
+const u = {};
+['u_raw','u_fg','u_res','u_center','u_size','u_geom','u_curve','u_refractSign','u_depthRatio',
+ 'u_maxDepth','u_slopePow','u_slopeGain','u_thick','u_iorCenter','u_iorSpread','u_satCenter',
+ 'u_satEdge','u_lensMix','u_blurPx','u_tintAlpha','u_adaptive','u_fresnel','u_keyLobe',
+ 'u_bounceLobe','u_baseRim','u_rimWidth','u_innerShadow','u_prismTint',
+ 'u_shadowOpacity','u_shadowBlur','u_shadowOffsetY','u_shadowSpread'
+].forEach(n => u[n] = gl.getUniformLocation(prog, n));
+
+function rebuildBackgroundTexture() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+  const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  drawBackground(w, h);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, rawTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgCanvas);
+  gl.uniform1i(u.u_raw, 0);
+}
+
+// Dragging
+let dragging = false;
+canvas.addEventListener('pointerdown', e => { dragging = true; canvas.setPointerCapture(e.pointerId); moveGlass(e); });
+canvas.addEventListener('pointermove', e => { if (dragging) moveGlass(e); });
+canvas.addEventListener('pointerup', () => dragging = false);
+function moveGlass(e) {
+  const r = canvas.getBoundingClientRect();
+  glassPos.x = Math.min(0.95, Math.max(0.05, (e.clientX - r.left) / r.width));
+  glassPos.y = Math.min(0.95, Math.max(0.05, (e.clientY - r.top) / r.height));
+}
+
+function render() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+  const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+  if (canvas.width !== w || canvas.height !== h) rebuildBackgroundTexture();
+
+  gl.viewport(0, 0, w, h);
+  const sh = SHAPES[state.shape];
+  const cw = sh.w * dpr, ch = sh.h * dpr;
+  const cx = glassPos.x * w, cy = glassPos.y * h;
+
+  drawOverlayText(w, h, cx, cy, cw, ch);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, fgTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, fgCanvas);
+  gl.uniform1i(u.u_fg, 1);
+
+  // Squircle geometry matching FrostBlur C code verbatim
+  const maxR = Math.max(0, Math.min(cw, ch) * 0.5);
+  const r = Math.min(maxR, Math.max(0, state.cornerRadius * dpr));
+  let s = Math.min(1, Math.max(0, state.cornerSmoothing));
+  if ((1 + s) * r > maxR && r > 1e-4) s = Math.max(0, maxR / r - 1);
+  const p = (1 + s) * r;
+  const theta = (Math.PI / 4) * s;
+  const x0 = r * (1 - Math.sin(theta));
+  const y0 = r * (1 - Math.cos(theta));
+  const tanT = Math.tan(theta);
+  const xTan = theta > 1e-5 ? x0 + y0 / tanT : r;
+  const c1 = p - (2 / 3) * (p - xTan);
+  const c2 = xTan;
+
+  gl.uniform2f(u.u_res, w, h);
+  gl.uniform2f(u.u_center, cx, cy);
+  gl.uniform2f(u.u_size, cw, ch);
+  gl.uniform4f(u.u_geom, r, p, x0, y0);
+  gl.uniform4f(u.u_curve, c1, c2, tanT, 0);
+  gl.uniform1f(u.u_refractSign, state.refractSign);
+  gl.uniform1f(u.u_depthRatio, state.depthRatio);
+  gl.uniform1f(u.u_maxDepth, state.maxDepth * dpr);
+  gl.uniform1f(u.u_slopePow, state.slopePow);
+  gl.uniform1f(u.u_slopeGain, state.slopeGain);
+  gl.uniform1f(u.u_thick, state.thick * dpr);
+  gl.uniform1f(u.u_iorCenter, state.iorCenter);
+  gl.uniform1f(u.u_iorSpread, state.iorSpread);
+  gl.uniform1f(u.u_satCenter, state.satCenter);
+  gl.uniform1f(u.u_satEdge, state.satEdge);
+  gl.uniform1f(u.u_lensMix, state.lensMix);
+  gl.uniform1f(u.u_blurPx, state.blurPx * dpr);
+  gl.uniform1f(u.u_tintAlpha, state.tintAlpha);
+  gl.uniform1f(u.u_adaptive, state.adaptive ? 1.0 : 0.0);
+  gl.uniform1f(u.u_fresnel, state.fresnel);
+  gl.uniform1f(u.u_keyLobe, state.keyLobe);
+  gl.uniform1f(u.u_bounceLobe, state.bounceLobe);
+  gl.uniform1f(u.u_baseRim, state.baseRim);
+  gl.uniform1f(u.u_rimWidth, state.rimWidth * dpr);
+  gl.uniform1f(u.u_innerShadow, state.innerShadow);
+  gl.uniform1f(u.u_prismTint, state.prismTint);
+  gl.uniform1f(u.u_shadowOpacity, state.shadowOpacity);
+  gl.uniform1f(u.u_shadowBlur, state.shadowBlur * dpr);
+  gl.uniform1f(u.u_shadowOffsetY, state.shadowOffsetY * dpr);
+  gl.uniform1f(u.u_shadowSpread, state.shadowSpread * dpr);
+
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  requestAnimationFrame(render);
+}
+
+window.addEventListener('resize', rebuildBackgroundTexture);
+rebuildBackgroundTexture();
+syncUI();
+updatePrompt();
+render();
+</script>
+</body>
+</html>

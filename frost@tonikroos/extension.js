@@ -37,21 +37,21 @@ try {
 }
 
 const APPS = /^(org\.gnome\.|net\.nokyan\.Resources|com\.tonikroos\.devswitch|thunar)/i;
-const RADIUS = 11;
+const RADIUS = 6;
 const BRIGHTNESS = 0.8;
 const CORNER_RADIUS = 29;
 const CORNER_SMOOTHING = 0.6;
 
-const DOCK_RADIUS = 10;
+const DOCK_RADIUS = 6;
 const DOCK_BRIGHTNESS = 0.80;
 const DOCK_CORNER_RADIUS = 32;
 
-const QS_RADIUS = 12;
+const QS_RADIUS = 7;
 const QS_BRIGHTNESS = 0.78;
 const QS_SLIDER_RADIUS = 27;   // 0.37 * 72 (row height)
 const QS_MEDIA_RADIUS = 35;    // 0.22 * 160 (2u + gap)
 const QS_CARD_RADIUS = 22;
-const MENU_RADIUS = 23;
+const MENU_RADIUS = 10;
 const MENU_BRIGHTNESS = 0.8;
 const MENU_CORNER_RADIUS = 24;
 
@@ -113,7 +113,7 @@ export default class FrostExtension extends Extension {
             const card = dialog?._viewBox;
             if (!card || this._folderBlurs.has(card))
                 return;
-            const effect = makeBlur(23, 0.8, 64);
+            const effect = makeBlur(10, 0.8, 64);
             card.add_effect(effect);
             this._folderBlurs.set(card, effect);
             card.connect('destroy', () => this._folderBlurs?.delete(card));

@@ -25,7 +25,7 @@
   border-radius: 32px !important;
   background-color: rgba(34, 34, 38, 0.12) !important;
   border: none !important;
-  box-shadow: none !important;
+  box-shadow: 0 13px 28px -7px rgba(0, 0, 0, 0.11) !important;
 }
 
 /* macOS menu bar gaps: 24px between icons, 22px after the clock */
