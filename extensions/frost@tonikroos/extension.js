@@ -829,8 +829,8 @@ export default class FrostExtension extends Extension {
             const frame = win.get_frame_rect();
             const buffer = win.get_buffer_rect();
             const r = cornerFor(win);
-            blur.set_position(frame.x - buffer.x + 2, frame.y - buffer.y + 2);
-            blur.set_size(frame.width - 4, frame.height - 4);
+            blur.set_position(frame.x - buffer.x, frame.y - buffer.y);
+            blur.set_size(frame.width, frame.height);
             setCorner(effect, r, CORNER_SMOOTHING);
             try {
                 if (Blur && effect instanceof Blur.BlurEffect && hasSmoothing)
