@@ -207,6 +207,10 @@
           <button class="btn active" id="modeConcave">Concave (+spread)</button>
           <button class="btn" id="modeConvex">Convex (-pull)</button>
         </div>
+        <div class="row-btns" style="margin-top:6px">
+          <button class="btn" id="normRaw" title="Original 1px SDF finite difference (shows 45° cross lines)">1px SDF (raw)</button>
+          <button class="btn active" id="normSmooth" title="C¹ crease-free smin interior normal (eliminates 45° cross lines)">Smooth (no cross)</button>
+        </div>
         <div id="grp-refraction"></div>
       </div>
 
@@ -272,36 +276,38 @@
 
 <script>
 const DEFAULTS = {
-  refractSign: -1,      // -1 convex dome lens (measured Figma Glass baseline)
-  depthRatio: 0.33,     // 0.01..1.00 of min(w,h)/2 (Figma Depth: 33)
-  maxDepth: 120,        // uncapped enough for full 138px capsule dome
-  slopePow: 1.00,       // circular/spherical dome curvature
-  slopeGain: 1.35,      // lens normal tilt
-  thick: 48,            // ray refraction amplitude (px)
-  iorCenter: 1.500,
-  iorSpread: 0.120,     // smooth spectral dispersion span
+  refractSign: 1,       // +1 concave (+refract) — live FrostBlur v3 build
+  smoothNormal: 1,      // 1 = crease-free C¹ smin interior normal, 0 = raw 1px SDF
+  creaseSmooth: 0.75,   // smoothing width factor relative to bevel depth
+  depthRatio: 1.00,     // 0.01..1.00 of min(w,h)/2
+  maxDepth: 92,         // px
+  slopePow: 2.60,       // dome curvature
+  slopeGain: 0.60,      // lens normal tilt
+  thick: 140,           // ray refraction amplitude (px)
+  iorCenter: 1.400,
+  iorSpread: 0.090,     // smooth spectral dispersion span
   satCenter: 1.02,
-  satEdge: 1.28,
+  satEdge: 1.02,
   lensMix: 1.0,         // 1.0 = pure single-image glass (zero ghost)
-  blurPx: 0,            // Figma Frost: 0 baseline (post-refraction)
-  tintAlpha: 0.02,
-  adaptive: true,
+  blurPx: 0,            // post-refraction frost
+  tintAlpha: 0.11,
+  adaptive: false,
   overlayText: true,
-  fresnel: 0.38,
-  keyLobe: 0.60,        // Figma Light: 60% at -45°
-  bounceLobe: 0.32,
-  baseRim: 0.06,
-  rimWidth: 1.15,
-  innerShadow: 0.18,
-  prismTint: 0.02,
-  shadowOpacity: 0.28,
+  fresnel: 0.39,
+  keyLobe: 0.32,
+  bounceLobe: 0.24,
+  baseRim: 0.02,
+  rimWidth: 1.05,
+  innerShadow: 0.12,
+  prismTint: 0.28,
+  shadowOpacity: 0.11,
   shadowBlur: 28,
-  shadowOffsetY: 10,
-  shadowSpread: 0,
+  shadowOffsetY: 13,
+  shadowSpread: -7,
   cornerRadius: 46,
-  cornerSmoothing: 0.60,
+  cornerSmoothing: 1.00,
   shape: 'card',
-  bg: 'tahoe'
+  bg: 'editor'
 };
 
 const PRESETS = {
@@ -363,11 +369,12 @@ let glassPos = { x: 0.5, y: 0.52 }; // normalized canvas center
 
 const SLIDER_GROUPS = {
   'grp-refraction': [
-    ['depthRatio', 'Depth (bevel)', 0.01, 1.00, 0.01, v => `${Math.round(v*100)}%`],
-    ['maxDepth',   'Max Depth (px)', 8, 220, 2, v => `${v}px`],
-    ['slopePow',   'Dome Curve', 0.6, 2.6, 0.05, v => v.toFixed(2)],
-    ['slopeGain',  'Slope Gain', 0.2, 2.4, 0.05, v => v.toFixed(2)],
-    ['thick',      'Refraction (px)', 0, 140, 1, v => `${v}px`],
+    ['creaseSmooth','Crease Smooth', 0.10, 1.50, 0.05, v => v.toFixed(2)],
+    ['depthRatio',  'Depth (bevel)', 0.01, 1.00, 0.01, v => `${Math.round(v*100)}%`],
+    ['maxDepth',    'Max Depth (px)', 8, 220, 2, v => `${v}px`],
+    ['slopePow',    'Dome Curve', 0.6, 2.6, 0.05, v => v.toFixed(2)],
+    ['slopeGain',   'Slope Gain', 0.2, 2.4, 0.05, v => v.toFixed(2)],
+    ['thick',       'Refraction (px)', 0, 140, 1, v => `${v}px`],
   ],
   'grp-dispersion': [
     ['iorCenter', 'IOR Center', 1.25, 1.75, 0.005, v => v.toFixed(3)],
@@ -428,6 +435,8 @@ function syncUI() {
   }
   document.getElementById('modeConcave').classList.toggle('active', state.refractSign > 0);
   document.getElementById('modeConvex').classList.toggle('active', state.refractSign < 0);
+  document.getElementById('normRaw').classList.toggle('active', state.smoothNormal < 0.5);
+  document.getElementById('normSmooth').classList.toggle('active', state.smoothNormal >= 0.5);
   document.getElementById('chkAdaptive').checked = state.adaptive;
   document.getElementById('chkOverlayText').checked = state.overlayText;
   document.querySelectorAll('#shapes .btn').forEach(b => b.classList.toggle('active', b.dataset.shape === state.shape));
@@ -436,6 +445,8 @@ function syncUI() {
 
 document.getElementById('modeConcave').onclick = () => { state.refractSign = 1; syncUI(); updatePrompt(); };
 document.getElementById('modeConvex').onclick = () => { state.refractSign = -1; syncUI(); updatePrompt(); };
+document.getElementById('normRaw').onclick = () => { state.smoothNormal = 0; syncUI(); updatePrompt(); };
+document.getElementById('normSmooth').onclick = () => { state.smoothNormal = 1; syncUI(); updatePrompt(); };
 document.getElementById('chkAdaptive').onchange = e => { state.adaptive = e.target.checked; updatePrompt(); };
 document.getElementById('chkOverlayText').onchange = e => { state.overlayText = e.target.checked; };
 
@@ -519,6 +530,7 @@ function updatePrompt() {
   const diffs = [];
   if (state.refractSign !== DEFAULTS.refractSign) diffs.push(`refraction mode=${state.refractSign > 0 ? 'concave (+refract)' : 'convex (-refract)'}`);
   const keys = [
+    ['smoothNormal', 'smoothNormal'], ['creaseSmooth', 'creaseSmooth'],
     ['depthRatio', 'depthRatio'], ['maxDepth', 'maxDepth'], ['slopePow', 'slopePow'],
     ['slopeGain', 'slopeGain'], ['thick', 'thick'], ['iorCenter', 'IOR'],
     ['iorSpread', 'IOR_spread'], ['satCenter', 'satCenter'], ['satEdge', 'satEdge'],
@@ -710,6 +722,8 @@ uniform vec2 u_size;
 uniform vec4 u_geom;
 uniform vec4 u_curve;
 uniform float u_refractSign;
+uniform float u_smoothNormal;
+uniform float u_creaseSmooth;
 uniform float u_depthRatio;
 uniform float u_maxDepth;
 uniform float u_slopePow;
@@ -773,6 +787,17 @@ float fb_sd_squircle(vec2 pos, vec2 size, vec4 geom, vec4 curve) {
   return (out_dot >= 0.0) ? d : -d;
 }
 
+float smin2(float a, float b, float k) {
+  float h = max(k - abs(a - b), 0.0) / max(k, 0.001);
+  return min(a, b) - h * h * k * 0.25;
+}
+
+float sd_no_crease(vec2 pos, vec2 size, float k) {
+  float dx = smin2(pos.x, size.x - pos.x, k);
+  float dy = smin2(pos.y, size.y - pos.y, k);
+  return -smin2(dx, dy, k);
+}
+
 vec3 sampleBlur(vec2 uv, float radiusPx) {
   if (radiusPx < 0.25) return texture2D(u_raw, uv).rgb;
   vec2 px = radiusPx / u_res;
@@ -815,7 +840,18 @@ void main() {
       fb_sd_squircle(pos + vec2(0.0, 1.0), u_size, u_geom, u_curve) -
       fb_sd_squircle(pos - vec2(0.0, 1.0), u_size, u_geom, u_curve));
     float glen = length(grad);
-    vec2 n2 = (glen > 0.0001) ? (grad / glen) : vec2(0.0, -1.0);
+    vec2 nSq = (glen > 0.0001) ? (grad / glen) : vec2(0.0, -1.0);
+    vec2 n2 = nSq;
+    if (u_smoothNormal > 0.5) {
+      float k = max(depth * u_creaseSmooth, 4.0);
+      vec2 sGrad = vec2(
+        sd_no_crease(pos + vec2(1.0, 0.0), u_size, k) -
+        sd_no_crease(pos - vec2(1.0, 0.0), u_size, k),
+        sd_no_crease(pos + vec2(0.0, 1.0), u_size, k) -
+        sd_no_crease(pos - vec2(0.0, 1.0), u_size, k));
+      float sLen = length(sGrad);
+      n2 = (sLen > 0.0001) ? (sGrad / sLen) : nSq;
+    }
 
     // Spherical dome normal: steep at rim, perfectly flat in center (zero kink)
     float nz = sqrt(max(1.0 - rInv * rInv * 0.88, 0.06));
@@ -925,7 +961,8 @@ const rawTex = makeTex();
 const fgTex = makeTex();
 
 const u = {};
-['u_raw','u_fg','u_res','u_center','u_size','u_geom','u_curve','u_refractSign','u_depthRatio',
+['u_raw','u_fg','u_res','u_center','u_size','u_geom','u_curve','u_refractSign',
+ 'u_smoothNormal','u_creaseSmooth','u_depthRatio',
  'u_maxDepth','u_slopePow','u_slopeGain','u_thick','u_iorCenter','u_iorSpread','u_satCenter',
  'u_satEdge','u_lensMix','u_blurPx','u_tintAlpha','u_adaptive','u_fresnel','u_keyLobe',
  'u_bounceLobe','u_baseRim','u_rimWidth','u_innerShadow','u_prismTint',
@@ -992,6 +1029,8 @@ function render() {
   gl.uniform4f(u.u_geom, r, p, x0, y0);
   gl.uniform4f(u.u_curve, c1, c2, tanT, 0);
   gl.uniform1f(u.u_refractSign, state.refractSign);
+  gl.uniform1f(u.u_smoothNormal, state.smoothNormal);
+  gl.uniform1f(u.u_creaseSmooth, state.creaseSmooth);
   gl.uniform1f(u.u_depthRatio, state.depthRatio);
   gl.uniform1f(u.u_maxDepth, state.maxDepth * dpr);
   gl.uniform1f(u.u_slopePow, state.slopePow);
