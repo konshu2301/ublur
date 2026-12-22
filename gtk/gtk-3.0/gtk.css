@@ -1,0 +1,15 @@
+/* solid-header override */
+window headerbar, window .titlebar, window headerbar:backdrop, window .titlebar:backdrop { background-color: #1d1d20; background-image: none; }
+
+/* no outline around windows (keeps the soft shadows) */
+decoration { box-shadow: 0 3px 3px 0 rgba(0, 0, 0, 0.2), 0 8px 8px 0 rgba(0, 0, 0, 0.2), 0 16px 16px 0 rgba(0, 0, 0, 0.2); }
+decoration:backdrop { box-shadow: 0 3px 3px 0 rgba(0, 0, 0, 0.12), 0 8px 8px 0 rgba(0, 0, 0, 0.12), 0 16px 16px 0 transparent; }
+.tiled decoration, .tiled-top decoration, .tiled-right decoration, .tiled-bottom decoration, .tiled-left decoration { box-shadow: 0 3px 3px 0 rgba(0, 0, 0, 0.2); }
+.tiled decoration:backdrop, .tiled-top decoration:backdrop, .tiled-right decoration:backdrop, .tiled-bottom decoration:backdrop, .tiled-left decoration:backdrop { box-shadow: 0 3px 3px 0 rgba(0, 0, 0, 0.12); }
+
+/* no dark line under the header bar (border kept transparent so height is unchanged) */
+headerbar, headerbar:backdrop, .titlebar, .titlebar:backdrop { border-bottom-color: transparent; }
+
+/* close the light gap under the header: paint the border the header colour */
+window headerbar, window .titlebar, window headerbar:backdrop, window .titlebar:backdrop { border-bottom-color: #1d1d20; box-shadow: none; background-clip: border-box; margin-bottom: 0; }
+window separator.titlebar, .titlebar separator { min-height: 0; background: #1d1d20; }
