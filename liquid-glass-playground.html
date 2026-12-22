@@ -181,8 +181,40 @@
     <div class="sidebar-header">
       <h1>FrostBlur Liquid Glass Lab</h1>
       <p>Exact GLSL shader preview — drag the glass card</p>
+      <div class="row-btns" style="margin-top:8px">
+        <button class="btn active" id="tabFigma" title="Exact Figma Glass Inspector controls">Figma Mode</button>
+        <button class="btn" id="tabAdv" title="Full FrostBlur GLSL shader controls">Advanced</button>
+      </div>
     </div>
     <div class="controls">
+      <div class="group" id="figmaPanel">
+        <div class="group-title">Figma Glass Inspector</div>
+        <div id="grp-figma"></div>
+        <div class="row-btns" id="figmaFrostChips" style="margin-top:6px">
+          <button class="btn active" data-ff="0">0</button>
+          <button class="btn" data-ff="2">F2</button>
+          <button class="btn" data-ff="5">F5</button>
+          <button class="btn" data-ff="9">F9</button>
+          <button class="btn" data-ff="18">F18</button>
+        </div>
+        <div class="group-title" style="margin-top:10px">Shape Size &amp; Radius</div>
+        <div class="row-btns" id="figmaShapes" style="margin-bottom:6px">
+          <button class="btn active" data-fshape="card">392×138</button>
+          <button class="btn" data-fshape="capsule">92×138</button>
+          <button class="btn" data-fshape="dock">Dock</button>
+          <button class="btn" data-fshape="circle">Circle</button>
+        </div>
+        <div id="grp-figma-geom"></div>
+        <label class="toggle-row" style="margin-top:8px">
+          <span>Show text inside glass</span>
+          <input type="checkbox" id="chkOverlayTextFigma" checked />
+        </label>
+        <div class="row-btns" style="margin-top:8px">
+          <button class="btn" id="btnExportFigma" title="Export all Figma + Advanced tweaks as JSON">Export JSON</button>
+          <button class="btn" id="btnImportFigma" title="Import a JSON preset">Import JSON</button>
+        </div>
+      </div>
+      <div id="advPanel" style="display:none">
       <div class="group">
         <div class="group-title">Presets &amp; Config</div>
         <div class="presets" id="presets">
@@ -259,6 +291,7 @@
         </div>
         <div id="grp-geom"></div>
       </div>
+      </div><!-- /advPanel -->
     </div>
   </aside>
 
@@ -285,7 +318,8 @@
 const DEFAULTS = {
   refractSign: 1,       // +1 concave (+refract) — live FrostBlur v3 build
   smoothNormal: 1,      // 1 = crease-free C¹ smin interior normal, 0 = raw 1px SDF
-  creaseSmooth: 0.75,   // smoothing width factor relative to bevel depth
+  creaseSmooth: 1.50,   // smoothing width factor relative to bevel depth
+  lightAngle: -45,      // Figma Light Angle (deg)
   depthRatio: 1.00,     // 0.01..1.00 of min(w,h)/2
   maxDepth: 92,         // px
   slopePow: 2.60,       // dome curvature
@@ -311,6 +345,8 @@ const DEFAULTS = {
   shadowBlur: 28,
   shadowOffsetY: 13,
   shadowSpread: -7,
+  shapeW: 392,
+  shapeH: 138,
   cornerRadius: 46,
   cornerSmoothing: 1.00,
   shape: 'card',
@@ -410,7 +446,9 @@ const SLIDER_GROUPS = {
     ['shadowSpread',  'Shadow Spread', -16, 20, 1, v => `${v}px`],
   ],
   'grp-geom': [
-    ['cornerRadius',    'Corner Radius', 0, 90, 1, v => `${v}px`],
+    ['shapeW',          'Width (px)', 48, 760, 2, v => `${v}px`],
+    ['shapeH',          'Height (px)', 48, 420, 2, v => `${v}px`],
+    ['cornerRadius',    'Corner Radius', 0, 210, 1, v => `${v}px`],
     ['cornerSmoothing', 'Corner Smooth', 0.0, 1.0, 0.05, v => v.toFixed(2)],
   ]
 };
@@ -449,7 +487,153 @@ function syncUI() {
   document.querySelectorAll('#shapes .btn').forEach(b => b.classList.toggle('active', b.dataset.shape === state.shape));
   document.querySelectorAll('#bgs .btn').forEach(b => b.classList.toggle('active', b.dataset.bg === state.bg));
   document.querySelectorAll('#frostPresets .btn').forEach(b => b.classList.toggle('active', Math.abs(parseFloat(b.dataset.frost) - state.blurPx) < 0.25));
+  syncFigmaUI();
 }
+
+const figmaState = {
+  lightAngle: -45,
+  lightIntensity: 60,
+  refraction: 72,
+  depth: 33,
+  dispersion: 39,
+  frost: 0,
+  splay: 0
+};
+
+const FIGMA_SLIDERS = [
+  ['lightAngle',     'Light Angle',     -180, 180, 1, v => `${v}°`],
+  ['lightIntensity', 'Light Intensity',    0, 100, 1, v => `${v}%`],
+  ['refraction',     'Refraction',         0, 100, 1, v => `${v}`],
+  ['depth',          'Depth',              1, 100, 1, v => `${v}`],
+  ['dispersion',     'Dispersion',         0, 100, 1, v => `${v}`],
+  ['frost',          'Frost',              0,  40, 0.5, v => `${v}`],
+  ['splay',          'Splay',              0, 100, 1, v => `${v}`],
+];
+
+const figmaRefs = {};
+{
+  const host = document.getElementById('grp-figma');
+  for (const [key, label, min, max, step, fmt] of FIGMA_SLIDERS) {
+    const wrap = document.createElement('div');
+    wrap.className = 'ctrl';
+    wrap.innerHTML = `<div class="ctrl-top"><span>${label}</span><span class="val" id="fval-${key}">${fmt(figmaState[key])}</span></div>
+      <input type="range" id="fin-${key}" min="${min}" max="${max}" step="${step}" value="${figmaState[key]}" />`;
+    host.appendChild(wrap);
+    const input = wrap.querySelector('input');
+    const valEl = wrap.querySelector('.val');
+    figmaRefs[key] = { input, valEl, fmt };
+    input.addEventListener('input', () => {
+      figmaState[key] = parseFloat(input.value);
+      valEl.textContent = fmt(figmaState[key]);
+      applyFigmaToState();
+    });
+  }
+}
+
+function applyFigmaToState() {
+  const L = figmaState.lightIntensity / 100;
+  const R = figmaState.refraction / 100;
+  const D = figmaState.depth / 100;
+  const Disp = figmaState.dispersion / 100;
+  const S = figmaState.splay / 100;
+
+  state.lightAngle = figmaState.lightAngle;
+  state.smoothNormal = 1;
+  state.creaseSmooth = 1.50;
+  state.depthRatio = Math.max(0.01, D);
+  state.maxDepth = 180;
+  state.thick = Math.round(R * 140);
+  state.slopeGain = +(0.20 + R * 1.15).toFixed(2);
+  state.slopePow = +(2.60 - S * 1.70).toFixed(2);
+  state.iorSpread = +(Disp * 0.28).toFixed(3);
+  state.prismTint = +(Disp * 0.30).toFixed(2);
+  state.blurPx = figmaState.frost;
+  state.fresnel = +(L * 0.63).toFixed(2);          // 0.00 @ 0%, 0.38 @ 60%, 0.63 @ 100%
+  state.keyLobe = +(L * 1.00).toFixed(2);          // 0.00 @ 0%, 0.60 @ 60%, 1.00 @ 100%
+  state.bounceLobe = +(L * 0.57).toFixed(2);       // 0.00 @ 0%, 0.34 @ 60%, 0.57 @ 100%
+  state.baseRim = +(L * 0.09).toFixed(2);          // 0.00 @ 0%, 0.05 @ 60%, 0.09 @ 100%
+  // Measured Figma law: constant bipolar amplitude (±7/255 at 100% Light) — Depth only widens the gradient
+  state.innerShadow = +(L * 0.20).toFixed(2);
+  syncUI();
+  updatePrompt();
+}
+
+function syncFigmaUI() {
+  for (const [k, ref] of Object.entries(figmaRefs)) {
+    ref.input.value = figmaState[k];
+    ref.valEl.textContent = ref.fmt(figmaState[k]);
+  }
+  document.querySelectorAll('#figmaFrostChips .btn').forEach(b =>
+    b.classList.toggle('active', Math.abs(parseFloat(b.dataset.ff) - figmaState.frost) < 0.25));
+  document.querySelectorAll('#figmaShapes .btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.fshape === state.shape));
+  if (typeof figmaGeomRefs !== 'undefined') {
+    for (const [k, ref] of Object.entries(figmaGeomRefs)) {
+      ref.input.value = state[k];
+      ref.valEl.textContent = ref.fmt(state[k]);
+    }
+  }
+  document.getElementById('chkOverlayTextFigma').checked = state.overlayText;
+}
+
+const figmaGeomRefs = {};
+{
+  const host = document.getElementById('grp-figma-geom');
+  const items = [
+    ['shapeW',       'Width',  48, 760, 2, v => `${v}px`],
+    ['shapeH',       'Height', 48, 420, 2, v => `${v}px`],
+    ['cornerRadius', 'Radius',  0, 210, 1, v => `${v}px`],
+  ];
+  for (const [key, label, min, max, step, fmt] of items) {
+    const wrap = document.createElement('div');
+    wrap.className = 'ctrl';
+    wrap.innerHTML = `<div class="ctrl-top"><span>${label}</span><span class="val" id="fgval-${key}">${fmt(state[key])}</span></div>
+      <input type="range" id="fgin-${key}" min="${min}" max="${max}" step="${step}" value="${state[key]}" />`;
+    host.appendChild(wrap);
+    const input = wrap.querySelector('input');
+    const valEl = wrap.querySelector('.val');
+    figmaGeomRefs[key] = { input, valEl, fmt };
+    input.addEventListener('input', () => {
+      state[key] = parseFloat(input.value);
+      valEl.textContent = fmt(state[key]);
+      syncUI();
+      updatePrompt();
+    });
+  }
+}
+document.querySelectorAll('#figmaShapes .btn').forEach(btn => {
+  btn.onclick = () => {
+    state.shape = btn.dataset.fshape;
+    state.shapeW = SHAPES[state.shape].w;
+    state.shapeH = SHAPES[state.shape].h;
+    state.cornerRadius = SHAPES[state.shape].r;
+    syncUI();
+    updatePrompt();
+  };
+});
+
+document.getElementById('tabFigma').onclick = () => {
+  document.getElementById('tabFigma').classList.add('active');
+  document.getElementById('tabAdv').classList.remove('active');
+  document.getElementById('figmaPanel').style.display = '';
+  document.getElementById('advPanel').style.display = 'none';
+};
+document.getElementById('tabAdv').onclick = () => {
+  document.getElementById('tabAdv').classList.add('active');
+  document.getElementById('tabFigma').classList.remove('active');
+  document.getElementById('figmaPanel').style.display = 'none';
+  document.getElementById('advPanel').style.display = '';
+};
+document.getElementById('chkOverlayTextFigma').onchange = e => {
+  state.overlayText = e.target.checked;
+  document.getElementById('chkOverlayText').checked = state.overlayText;
+};
+document.querySelectorAll('#figmaFrostChips .btn').forEach(btn => {
+  btn.onclick = () => {
+    figmaState.frost = parseFloat(btn.dataset.ff);
+    applyFigmaToState();
+  };
+});
 
 document.getElementById('modeConcave').onclick = () => { state.refractSign = 1; syncUI(); updatePrompt(); };
 document.getElementById('modeConvex').onclick = () => { state.refractSign = -1; syncUI(); updatePrompt(); };
@@ -471,6 +655,8 @@ document.querySelectorAll('#presets .btn').forEach(btn => {
 document.querySelectorAll('#shapes .btn').forEach(btn => {
   btn.onclick = () => {
     state.shape = btn.dataset.shape;
+    state.shapeW = SHAPES[state.shape].w;
+    state.shapeH = SHAPES[state.shape].h;
     state.cornerRadius = SHAPES[state.shape].r;
     syncUI();
     updatePrompt();
@@ -502,8 +688,14 @@ document.getElementById('btnReset').onclick = () => {
   updatePrompt();
 };
 
-document.getElementById('btnExport').onclick = () => {
-  const payload = { version: 1, name: 'frostblur-liquid-glass-preset', settings: { ...state } };
+function exportPresetJSON() {
+  const payload = {
+    version: 2,
+    name: 'frostblur-liquid-glass-preset',
+    figma: { ...figmaState },
+    advanced: { ...state },
+    settings: { ...state }
+  };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -511,10 +703,13 @@ document.getElementById('btnExport').onclick = () => {
   a.download = `liquid-glass-preset-${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
-};
+}
+document.getElementById('btnExport').onclick = exportPresetJSON;
+document.getElementById('btnExportFigma').onclick = exportPresetJSON;
 
 const fileImport = document.getElementById('fileImport');
 document.getElementById('btnImport').onclick = () => fileImport.click();
+document.getElementById('btnImportFigma').onclick = () => fileImport.click();
 fileImport.onchange = e => {
   const file = e.target.files?.[0];
   if (!file) return;
@@ -522,10 +717,16 @@ fileImport.onchange = e => {
   reader.onload = () => {
     try {
       const data = JSON.parse(reader.result);
-      const incoming = data && typeof data.settings === 'object' ? data.settings : data;
+      const incoming = data && typeof data.advanced === 'object' ? data.advanced
+        : (data && typeof data.settings === 'object' ? data.settings : data);
       if (!incoming || typeof incoming !== 'object') throw new Error('Invalid JSON');
       for (const k of Object.keys(DEFAULTS)) {
         if (k in incoming && typeof incoming[k] === typeof DEFAULTS[k]) state[k] = incoming[k];
+      }
+      if (data && typeof data.figma === 'object') {
+        for (const k of Object.keys(figmaState)) {
+          if (k in data.figma && typeof data.figma[k] === typeof figmaState[k]) figmaState[k] = data.figma[k];
+        }
       }
       document.querySelectorAll('#presets .btn').forEach(b => b.classList.remove('active'));
       rebuildBackgroundTexture();
@@ -546,7 +747,7 @@ function updatePrompt() {
   const diffs = [];
   if (state.refractSign !== DEFAULTS.refractSign) diffs.push(`refraction mode=${state.refractSign > 0 ? 'concave (+refract)' : 'convex (-refract)'}`);
   const keys = [
-    ['smoothNormal', 'smoothNormal'], ['creaseSmooth', 'creaseSmooth'],
+    ['smoothNormal', 'smoothNormal'], ['creaseSmooth', 'creaseSmooth'], ['lightAngle', 'lightAngle'],
     ['depthRatio', 'depthRatio'], ['maxDepth', 'maxDepth'], ['slopePow', 'slopePow'],
     ['slopeGain', 'slopeGain'], ['thick', 'thick'], ['iorCenter', 'IOR'],
     ['iorSpread', 'IOR_spread'], ['satCenter', 'satCenter'], ['satEdge', 'satEdge'],
@@ -731,6 +932,7 @@ const FS = `
 precision highp float;
 varying vec2 v_uv;
 uniform sampler2D u_raw;
+uniform sampler2D u_blur;
 uniform sampler2D u_fg;
 uniform vec2 u_res;
 uniform vec2 u_center;
@@ -740,6 +942,7 @@ uniform vec4 u_curve;
 uniform float u_refractSign;
 uniform float u_smoothNormal;
 uniform float u_creaseSmooth;
+uniform vec2 u_lightDir;
 uniform float u_depthRatio;
 uniform float u_maxDepth;
 uniform float u_slopePow;
@@ -887,16 +1090,16 @@ void main() {
     vec2 off5 = u_refractSign * refract(I, N, 1.0 / (u_iorCenter + halfSpan * 0.66)).xy * u_thick / u_res;
     vec2 off6 = u_refractSign * refract(I, N, 1.0 / (u_iorCenter + halfSpan)).xy * u_thick / u_res;
 
-    // Post-refraction frost: blur follows the bent rays cleanly (matches Figma Frost)
+    // Sample from true 2-pass separable Gaussian framebuffer (zero ringing at F5/F9/F18)
     vec3 raw_col;
     if (u_blurPx > 0.25) {
-      raw_col = sampleBlur(clamp(v_uv + off0, 0.001, 0.999), u_blurPx) * vec3(0.42, 0.04, 0.00)
-              + sampleBlur(clamp(v_uv + off1, 0.001, 0.999), u_blurPx) * vec3(0.34, 0.16, 0.00)
-              + sampleBlur(clamp(v_uv + off2, 0.001, 0.999), u_blurPx) * vec3(0.20, 0.28, 0.00)
-              + sampleBlur(clamp(v_uv + off3, 0.001, 0.999), u_blurPx) * vec3(0.00, 0.36, 0.10)
-              + sampleBlur(clamp(v_uv + off4, 0.001, 0.999), u_blurPx) * vec3(0.00, 0.16, 0.30)
-              + sampleBlur(clamp(v_uv + off5, 0.001, 0.999), u_blurPx) * vec3(0.00, 0.00, 0.38)
-              + sampleBlur(clamp(v_uv + off6, 0.001, 0.999), u_blurPx) * vec3(0.04, 0.00, 0.22);
+      raw_col = texture2D(u_blur, clamp(v_uv + off0, 0.001, 0.999)).rgb * vec3(0.42, 0.04, 0.00)
+              + texture2D(u_blur, clamp(v_uv + off1, 0.001, 0.999)).rgb * vec3(0.34, 0.16, 0.00)
+              + texture2D(u_blur, clamp(v_uv + off2, 0.001, 0.999)).rgb * vec3(0.20, 0.28, 0.00)
+              + texture2D(u_blur, clamp(v_uv + off3, 0.001, 0.999)).rgb * vec3(0.00, 0.36, 0.10)
+              + texture2D(u_blur, clamp(v_uv + off4, 0.001, 0.999)).rgb * vec3(0.00, 0.16, 0.30)
+              + texture2D(u_blur, clamp(v_uv + off5, 0.001, 0.999)).rgb * vec3(0.00, 0.00, 0.38)
+              + texture2D(u_blur, clamp(v_uv + off6, 0.001, 0.999)).rgb * vec3(0.04, 0.00, 0.22);
     } else {
       raw_col = texture2D(u_raw, clamp(v_uv + off0, 0.001, 0.999)).rgb * vec3(0.42, 0.04, 0.00)
               + texture2D(u_raw, clamp(v_uv + off1, 0.001, 0.999)).rgb * vec3(0.34, 0.16, 0.00)
@@ -907,7 +1110,7 @@ void main() {
               + texture2D(u_raw, clamp(v_uv + off6, 0.001, 0.999)).rgb * vec3(0.04, 0.00, 0.22);
     }
 
-    vec3 blur_col = sampleBlur(v_uv, u_blurPx);
+    vec3 blur_col = (u_blurPx > 0.25) ? texture2D(u_blur, v_uv).rgb : bg;
     if (u_adaptive > 0.5) {
       float rl = dot(raw_col, vec3(0.2126, 0.7152, 0.0722));
       float ad = mix(1.06, 0.92, smoothstep(0.10, 0.75, rl));
@@ -922,7 +1125,7 @@ void main() {
 
     float cosT = clamp(N.z, 0.0, 1.0);
     float fres = (0.04 + 0.96 * pow(1.0 - cosT, 5.0)) * u_fresnel;
-    vec2 light_dir = normalize(vec2(-0.7071, -0.7071)); // Figma -45 deg
+    vec2 light_dir = normalize(u_lightDir);
     float key_lobe = pow(max(dot(n2, light_dir), 0.0), 2.30);
     float bounce_lobe = pow(max(dot(n2, -light_dir), 0.0), 2.50);
     float rim = smoothstep(-u_rimWidth, -0.10, dist) * (1.0 - smoothstep(-0.10, 0.50, dist));
@@ -931,12 +1134,14 @@ void main() {
     //   1) Near (-45°) inner bevel shadow (darkens behind key rim: luma 35 -> 30)
     //   2) Opposite (+135°) inner caustic bounce glow (lifts inside bounce rim: luma 35 -> 39)
     //   3) Asymmetric dual-lobe hairline specular rim (-45° peak + +135° secondary peak)
-    float bevelBand = smoothstep(0.04, 0.88, rInv) * (1.0 - smoothstep(0.92, 1.0, rInv));
+    // Symmetric bipolar inner shading measured from Figma (bg=35 -> 28 left / 42 right at 100% Light):
+    // Depth controls gradient width; amplitude stays constant and scales only with Light Intensity.
+    float bevelBand = smoothstep(0.0, 0.85, rInv);
     float dirKey = max(0.0, dot(n2, light_dir));
     float dirBounce = max(0.0, dot(n2, -light_dir));
-    float bevel_depth = smoothstep(2.0, 28.0, depth);
-    float inner_shadow = bevelBand * (0.25 + 0.75 * dirKey) * u_innerShadow * bevel_depth;
-    float inner_bounce = bevelBand * dirBounce * (u_innerShadow * 0.62) * bevel_depth;
+    float bevel_depth = smoothstep(2.0, 18.0, depth);
+    float inner_shadow = bevelBand * dirKey * u_innerShadow * bevel_depth;
+    float inner_bounce = bevelBand * dirBounce * (u_innerShadow * 0.137) * bevel_depth;
     float spec = rim * (u_baseRim + u_keyLobe * key_lobe + u_bounceLobe * bounce_lobe) + bevel_sheen;
     vec3 prism = vec3(1.0 + u_prismTint * n2.x, 1.0, 1.0 - u_prismTint * n2.x);
     col = col * (1.0 - inner_shadow) + vec3(inner_bounce) + prism * spec;
@@ -955,10 +1160,51 @@ function compile(type, src) {
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
   return s;
 }
+const BLUR_VS = `
+attribute vec2 a_pos;
+varying vec2 v_uv;
+void main() {
+  v_uv = a_pos * 0.5 + 0.5;
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}`;
+
+const BLUR_FS = `
+precision highp float;
+varying vec2 v_uv;
+uniform sampler2D u_src;
+uniform vec2 u_dir;
+uniform float u_sigma;
+void main() {
+  if (u_sigma < 0.25) {
+    gl_FragColor = texture2D(u_src, v_uv);
+    return;
+  }
+  vec3 acc = vec3(0.0);
+  float wsum = 0.0;
+  float inv2s2 = 1.0 / (2.0 * u_sigma * u_sigma);
+  for (int i = -18; i <= 18; i++) {
+    float fi = float(i);
+    float w = exp(-fi * fi * inv2s2);
+    acc += texture2D(u_src, clamp(v_uv + u_dir * fi, 0.001, 0.999)).rgb * w;
+    wsum += w;
+  }
+  gl_FragColor = vec4(acc / wsum, 1.0);
+}`;
+
 const prog = gl.createProgram();
 gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
 gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
 gl.linkProgram(prog);
+
+const blurProg = gl.createProgram();
+gl.attachShader(blurProg, compile(gl.VERTEX_SHADER, BLUR_VS));
+gl.attachShader(blurProg, compile(gl.FRAGMENT_SHADER, BLUR_FS));
+gl.linkProgram(blurProg);
+const bPos = gl.getAttribLocation(blurProg, 'a_pos');
+const bSrc = gl.getUniformLocation(blurProg, 'u_src');
+const bDir = gl.getUniformLocation(blurProg, 'u_dir');
+const bSig = gl.getUniformLocation(blurProg, 'u_sigma');
+
 gl.useProgram(prog);
 
 const buf = gl.createBuffer();
@@ -979,10 +1225,62 @@ function makeTex() {
 }
 const rawTex = makeTex();
 const fgTex = makeTex();
+const blurTexA = makeTex();
+const blurTexB = makeTex();
+const fboA = gl.createFramebuffer();
+const fboB = gl.createFramebuffer();
+let blurW = 0, blurH = 0;
+
+function ensureBlurFBOs(w, h) {
+  if (blurW === w && blurH === h) return;
+  blurW = w; blurH = h;
+  gl.bindTexture(gl.TEXTURE_2D, blurTexA);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fboA);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blurTexA, 0);
+  gl.bindTexture(gl.TEXTURE_2D, blurTexB);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fboB);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blurTexB, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+function updateBlurTexture(w, h, radiusPx) {
+  if (radiusPx < 0.25) return;
+  ensureBlurFBOs(w, h);
+  const sigma = Math.max(radiusPx * 0.58, 0.5);
+  gl.useProgram(blurProg);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.enableVertexAttribArray(bPos);
+  gl.vertexAttribPointer(bPos, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform1f(bSig, sigma);
+  gl.viewport(0, 0, w, h);
+
+  // Two full H->V separable Gaussian iterations (exact smooth tail, zero liney banding)
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(bSrc, 0);
+  for (let pass = 0; pass < 2; pass++) {
+    const scale = pass === 0 ? 1.0 : Math.min(1.65, 1.0 + radiusPx / 32.0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboA);
+    gl.bindTexture(gl.TEXTURE_2D, pass === 0 ? rawTex : blurTexB);
+    gl.uniform2f(bDir, scale / w, 0.0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fboB);
+    gl.bindTexture(gl.TEXTURE_2D, blurTexA);
+    gl.uniform2f(bDir, 0.0, scale / h);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.useProgram(prog);
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+}
 
 const u = {};
-['u_raw','u_fg','u_res','u_center','u_size','u_geom','u_curve','u_refractSign',
- 'u_smoothNormal','u_creaseSmooth','u_depthRatio',
+['u_raw','u_blur','u_fg','u_res','u_center','u_size','u_geom','u_curve','u_refractSign',
+ 'u_smoothNormal','u_creaseSmooth','u_lightDir','u_depthRatio',
  'u_maxDepth','u_slopePow','u_slopeGain','u_thick','u_iorCenter','u_iorSpread','u_satCenter',
  'u_satEdge','u_lensMix','u_blurPx','u_tintAlpha','u_adaptive','u_fresnel','u_keyLobe',
  'u_bounceLobe','u_baseRim','u_rimWidth','u_innerShadow','u_prismTint',
@@ -1018,12 +1316,20 @@ function render() {
   const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
   if (canvas.width !== w || canvas.height !== h) rebuildBackgroundTexture();
 
+  updateBlurTexture(w, h, state.blurPx * dpr);
+
   gl.viewport(0, 0, w, h);
-  const sh = SHAPES[state.shape];
-  const cw = sh.w * dpr, ch = sh.h * dpr;
+  const sh = SHAPES[state.shape] || { w: 392, h: 138, r: 46 };
+  const cw = (state.shapeW || sh.w) * dpr, ch = (state.shapeH || sh.h) * dpr;
   const cx = glassPos.x * w, cy = glassPos.y * h;
 
   drawOverlayText(w, h, cx, cy, cw, ch);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, rawTex);
+  gl.uniform1i(u.u_raw, 0);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D, state.blurPx * dpr > 0.25 ? blurTexB : rawTex);
+  gl.uniform1i(u.u_blur, 2);
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D, fgTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, fgCanvas);
@@ -1051,6 +1357,8 @@ function render() {
   gl.uniform1f(u.u_refractSign, state.refractSign);
   gl.uniform1f(u.u_smoothNormal, state.smoothNormal);
   gl.uniform1f(u.u_creaseSmooth, state.creaseSmooth);
+  const la = ((state.lightAngle - 90) * Math.PI) / 180;
+  gl.uniform2f(u.u_lightDir, Math.cos(la), Math.sin(la));
   gl.uniform1f(u.u_depthRatio, state.depthRatio);
   gl.uniform1f(u.u_maxDepth, state.maxDepth * dpr);
   gl.uniform1f(u.u_slopePow, state.slopePow);
