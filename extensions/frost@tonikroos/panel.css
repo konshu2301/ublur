@@ -5,6 +5,10 @@
   border: none !important;
 }
 
+#overviewGroup {
+  background-color: #161618 !important;
+}
+
 /* Figma: SF Pro Semibold 13.1px / 16px line (macOS menu bar), 5px gap */
 #panel .panel-button, #panel .clock, #panel .system-status-icon, #panel StLabel {
   font-family: "SF Pro Display";
@@ -22,7 +26,7 @@
    fills rgba(77,77,77,.3) lum + rgba(26,26,26,.1) + rgba(255,255,255,.08) lighten,
    0.5px ring rgba(0,0,0,.25), glass inset shadows #808080 2.5px / #161616 16px */
 #dashtodockContainer .dash-background {
-  border-radius: 32px !important;
+  border-radius: 27px !important;
   background-color: rgba(34, 34, 38, 0.12) !important;
   border: none !important;
   box-shadow: 0 5px 33px -16px rgba(0, 0, 0, 0.07) !important;
@@ -118,7 +122,7 @@
 .quick-settings .quick-slider {
   background-color: rgba(44, 44, 48, 0.12) !important;
   color: white !important;
-  border-radius: 27px !important;
+  border-radius: 35px !important;
   border: none !important;
   box-shadow: none !important;
   min-height: 72px !important;
@@ -504,9 +508,9 @@
   border: none !important;
   box-shadow: none !important;
 }
-.osd-window { border-radius: 28px !important; }
-.switcher-list, .workspace-switcher-container { border-radius: 26px !important; }
-.notification-banner { border-radius: 22px !important; }
+.osd-window { border-radius: 40px !important; }
+.switcher-list, .workspace-switcher-container { border-radius: 35px !important; }
+.notification-banner { border-radius: 27px !important; }
 /* no outlines on quick settings tiles */
 .quick-settings .quick-toggle, .quick-settings .quick-toggle-has-menu, .quick-settings .quick-toggle-has-menu > StButton,
 .quick-settings .quick-slider, .quick-settings .icon-button, .quick-settings .button { border: none !important; box-shadow: none !important; }

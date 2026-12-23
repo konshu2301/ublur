@@ -13,6 +13,7 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
+import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 // Prefer the extension's bundled FrostBlur library (Figma squircle mask + opacity-aware fade).
@@ -45,6 +46,7 @@ const CORNER_SMOOTHING = 0.60;
 const DOCK_RADIUS = 6;
 const DOCK_BRIGHTNESS = 0.80;
 const DOCK_CORNER_RADIUS = 27;
+const DOCK_SMOOTH = 1.00;
 
 const QS_RADIUS = 7;
 const QS_BRIGHTNESS = 0.78;
@@ -71,14 +73,40 @@ const QS_CARD_BRIGHT = 0.78;
 const MENU_RADIUS = 10;
 const MENU_BRIGHTNESS = 0.80;
 const MENU_CORNER_RADIUS = 27;
+const MENU_SMOOTH = 1.00;
+const MODAL_RADIUS = 24;
+const MODAL_SMOOTH = 0.60;
 const FOLDER_RADIUS = 35;
+const FOLDER_SMOOTH = 0.60;
 const SWITCHER_RADIUS = 35;
+const SWITCHER_SMOOTH = 0.60;
 const NOTIF_RADIUS = 27;
+const NOTIF_SMOOTH = 1.00;
 const OSD_RADIUS = 40;
+const OSD_SMOOTH = 0.95;
+const CAL_CORNER_RADIUS = 27;
+const CAL_SMOOTH = 1.00;
+
+const GLASS_PRESET = {
+    qs_media: 0,
+    qs_slider: 1,
+    qs_toggle: 2,
+    qs_sys: 3,
+    qs_card: 4,
+    dock: 5,
+    window: 6,
+    menu: 7,
+    modal: 8,
+    folder: 9,
+    switcher: 10,
+    notif: 11,
+    osd: 12,
+    cal_events: 13,
+};
 
 const TYPES = [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG];
 
-function makeBlur(radius, brightness, cornerRadius, cornerSmoothing = CORNER_SMOOTHING, liquidGlass = 1.0) {
+function makeBlur(radius, brightness, cornerRadius, cornerSmoothing = CORNER_SMOOTHING, liquidGlass = 1.0, glassPreset = 0) {
     if (Blur) {
         try {
             const params = {
@@ -90,6 +118,7 @@ function makeBlur(radius, brightness, cornerRadius, cornerSmoothing = CORNER_SMO
             if (hasSmoothing) {
                 params.corner_smoothing = cornerSmoothing;
                 params.liquid_glass = liquidGlass;
+                params.glass_preset = glassPreset;
             }
             return new Blur.BlurEffect(params);
         } catch (e) {
@@ -129,20 +158,21 @@ export default class FrostExtension extends Extension {
             Main.loadTheme();
         }
         this._panelCss = this.dir.get_child('panel.css');
+        this._setupOverviewBg();
         this._folderBlurs = new Map();
         const blurFolder = dialog => {
             const card = dialog?._viewBox;
             if (!card || this._folderBlurs.has(card))
                 return;
-            const effect = makeBlur(10, 0.8, FOLDER_RADIUS);
+            const effect = makeBlur(10, 0.8, FOLDER_RADIUS, FOLDER_SMOOTH, 1.0, GLASS_PRESET.folder);
             card.add_effect(effect);
             this._folderBlurs.set(card, effect);
             card.connect('destroy', () => this._folderBlurs?.delete(card));
         };
-        const blurCard = (card, radius = MENU_RADIUS, brightness = MENU_BRIGHTNESS, corner = MENU_CORNER_RADIUS) => {
+        const blurCard = (card, radius = MENU_RADIUS, brightness = MENU_BRIGHTNESS, corner = MENU_CORNER_RADIUS, smoothing = MENU_SMOOTH, preset = GLASS_PRESET.menu) => {
             if (!card || this._folderBlurs.has(card))
                 return;
-            const effect = makeBlur(radius, brightness, corner, CORNER_SMOOTHING, 1.0);
+            const effect = makeBlur(radius, brightness, corner, smoothing, 1.0, preset);
             if (!effect)
                 return;
             card.add_effect(effect);
@@ -152,14 +182,14 @@ export default class FrostExtension extends Extension {
         this._injections = new InjectionManager();
         this._injections.overrideMethod(ModalDialog.ModalDialog.prototype, 'open',
             original => function (...args) {
-                blurCard(this.dialogLayout);
+                blurCard(this.dialogLayout, MENU_RADIUS, MENU_BRIGHTNESS, MODAL_RADIUS, MODAL_SMOOTH, GLASS_PRESET.modal);
                 return original.apply(this, args);
             });
         // Every remaining popup/context menu except Quick Settings outer container
         this._injections.overrideMethod(PopupMenu.PopupMenu.prototype, 'open',
             original => function (...args) {
                 if (this !== Main.panel.statusArea.quickSettings?.menu)
-                    blurCard(this.box, MENU_RADIUS, MENU_BRIGHTNESS, MENU_CORNER_RADIUS);
+                    blurCard(this.box, MENU_RADIUS, MENU_BRIGHTNESS, MENU_CORNER_RADIUS, MENU_SMOOTH, GLASS_PRESET.menu);
                 return original.apply(this, args);
             });
         // Alt+Tab / App Switcher / Workspace Switcher cards
@@ -167,18 +197,18 @@ export default class FrostExtension extends Extension {
             original => function (...args) {
                 const ok = original.apply(this, args);
                 if (ok)
-                    blurCard(this._switcherList, MENU_RADIUS, MENU_BRIGHTNESS, SWITCHER_RADIUS);
+                    blurCard(this._switcherList, MENU_RADIUS, MENU_BRIGHTNESS, SWITCHER_RADIUS, SWITCHER_SMOOTH, GLASS_PRESET.switcher);
                 return ok;
             });
         // Notification banners
         this._injections.overrideMethod(MessageTray.MessageTray.prototype, '_showNotification',
             original => function (...args) {
                 const res = original.apply(this, args);
-                blurCard(this._banner, MENU_RADIUS, MENU_BRIGHTNESS, NOTIF_RADIUS);
+                blurCard(this._banner, MENU_RADIUS, MENU_BRIGHTNESS, NOTIF_RADIUS, NOTIF_SMOOTH, GLASS_PRESET.notif);
                 return res;
             });
         // OSD windows (volume, brightness, caps-lock, mic)
-        Main.osdWindowManager?._osdWindows?.forEach(w => blurCard(w._hbox, MENU_RADIUS, MENU_BRIGHTNESS, OSD_RADIUS));
+        Main.osdWindowManager?._osdWindows?.forEach(w => blurCard(w._hbox, MENU_RADIUS, MENU_BRIGHTNESS, OSD_RADIUS, OSD_SMOOTH, GLASS_PRESET.osd));
         // pill thumb on Shell sliders, like the GTK ones
         this._injections.overrideMethod(ShellSlider.Slider.prototype, 'vfunc_repaint',
             original => function () {
@@ -300,10 +330,10 @@ export default class FrostExtension extends Extension {
         this._signals.push([obj, id]);
     }
 
-    _blurActor(actor, radius, brightness, cornerRadius, cornerSmoothing = CORNER_SMOOTHING) {
+    _blurActor(actor, radius, brightness, cornerRadius, cornerSmoothing = CORNER_SMOOTHING, glassPreset = 0) {
         if (!actor || this._actorBlurs.has(actor))
             return null;
-        const effect = makeBlur(radius, brightness, cornerRadius, cornerSmoothing);
+        const effect = makeBlur(radius, brightness, cornerRadius, cornerSmoothing, 1.0, glassPreset);
         if (!effect)
             return null;
         actor.add_effect(effect);
@@ -376,7 +406,7 @@ export default class FrostExtension extends Extension {
         this._connect(source, 'player-removed', update);
         grid.add_child(holder);
         grid.add_child(spacer);
-        this._blurActor(card, QS_MEDIA_BLUR, QS_MEDIA_BRIGHT, QS_MEDIA_RADIUS, QS_MEDIA_SMOOTH);
+        this._blurActor(card, QS_MEDIA_BLUR, QS_MEDIA_BRIGHT, QS_MEDIA_RADIUS, QS_MEDIA_SMOOTH, GLASS_PRESET.qs_media);
         update();
     }
 
@@ -505,22 +535,22 @@ export default class FrostExtension extends Extension {
             const blurSystemChild = child => {
                 if (child?.has_style_class_name?.('power-item') ||
                     child?.has_style_class_name?.('icon-button'))
-                    this._blurActor(child, QS_SYS_BLUR, QS_SYS_BRIGHT, QS_SYS_RADIUS, QS_SYS_SMOOTH);
+                    this._blurActor(child, QS_SYS_BLUR, QS_SYS_BRIGHT, QS_SYS_RADIUS, QS_SYS_SMOOTH, GLASS_PRESET.qs_sys);
             };
             box.get_children().forEach(blurSystemChild);
             this._connect(box, 'child-added', (_b, child) => blurSystemChild(child));
         } else if (item.has_style_class_name?.('quick-slider')) {
-            this._blurActor(item, QS_SLIDER_BLUR, QS_SLIDER_BRIGHT, QS_SLIDER_RADIUS, QS_SLIDER_SMOOTH);
+            this._blurActor(item, QS_SLIDER_BLUR, QS_SLIDER_BRIGHT, QS_SLIDER_RADIUS, QS_SLIDER_SMOOTH, GLASS_PRESET.qs_slider);
         } else if (item.has_style_class_name?.('quick-toggle') ||
                    item.has_style_class_name?.('quick-toggle-has-menu') ||
                    item.has_style_class_name?.('background-apps-quick-toggle')) {
-            this._blurActor(item, QS_TOGGLE_BLUR, QS_TOGGLE_BRIGHT, QS_TOGGLE_RADIUS, QS_TOGGLE_SMOOTH);
+            this._blurActor(item, QS_TOGGLE_BLUR, QS_TOGGLE_BRIGHT, QS_TOGGLE_RADIUS, QS_TOGGLE_SMOOTH, GLASS_PRESET.qs_toggle);
         } else if (item instanceof St.Widget) {
-            this._blurActor(item, QS_CARD_BLUR, QS_CARD_BRIGHT, QS_CARD_RADIUS, QS_CARD_SMOOTH);
+            this._blurActor(item, QS_CARD_BLUR, QS_CARD_BRIGHT, QS_CARD_RADIUS, QS_CARD_SMOOTH, GLASS_PRESET.qs_card);
         }
 
         if (item.menu?.box)
-            this._blurActor(item.menu.box, MENU_RADIUS, MENU_BRIGHTNESS, MENU_CORNER_RADIUS, CORNER_SMOOTHING);
+            this._blurActor(item.menu.box, MENU_RADIUS, MENU_BRIGHTNESS, MENU_CORNER_RADIUS, MENU_SMOOTH, GLASS_PRESET.menu);
     }
 
     _applyQuickSettings() {
@@ -656,7 +686,11 @@ export default class FrostExtension extends Extension {
             if (!indicator || indicator === qs || !indicator.menu?.box)
                 continue;
             this._setBoxPointerRedirect(indicator.menu._boxPointer);
-            this._blurActor(indicator.menu.box, MENU_RADIUS, MENU_BRIGHTNESS, MENU_CORNER_RADIUS, CORNER_SMOOTHING);
+            const isDate = indicator === Main.panel.statusArea.dateMenu;
+            this._blurActor(indicator.menu.box, MENU_RADIUS, MENU_BRIGHTNESS,
+                isDate ? CAL_CORNER_RADIUS : MENU_CORNER_RADIUS,
+                isDate ? CAL_SMOOTH : MENU_SMOOTH,
+                isDate ? GLASS_PRESET.cal_events : GLASS_PRESET.menu);
             if (!this._menuHooked.has(indicator.menu)) {
                 this._menuHooked.add(indicator.menu);
                 this._connect(indicator.menu, 'open-state-changed', () => this._refresh());
@@ -713,7 +747,7 @@ export default class FrostExtension extends Extension {
 
         // The blur lives outside the dock's clipped slide container, under the dock
         const blur = new St.Widget({name: 'frost-dock-blur'});
-        const effect = makeBlur(DOCK_RADIUS, DOCK_BRIGHTNESS, DOCK_CORNER_RADIUS, CORNER_SMOOTHING, 1.0);
+        const effect = makeBlur(DOCK_RADIUS, DOCK_BRIGHTNESS, DOCK_CORNER_RADIUS, DOCK_SMOOTH, 1.0, GLASS_PRESET.dock);
         if (!effect)
             return false;
         blur.add_effect(effect);
@@ -761,7 +795,68 @@ export default class FrostExtension extends Extension {
         blur.destroy();
     }
 
+    _setupOverviewBg() {
+        this._teardownOverviewBg();
+        const group = new Meta.BackgroundGroup({name: 'frost-overview-bg'});
+        this._overviewBgManagers = [];
+        const addBlur = actor => {
+            if (!actor || actor._frostOverviewBlurred)
+                return;
+            actor._frostOverviewBlurred = true;
+            actor.add_effect(new Shell.BlurEffect({
+                radius: 36,
+                brightness: 0.72,
+                mode: Shell.BlurMode.ACTOR,
+            }));
+        };
+        for (const monitor of Main.layoutManager.monitors) {
+            const mGroup = new Meta.BackgroundGroup();
+            mGroup.set_position(monitor.x, monitor.y);
+            mGroup.set_size(monitor.width, monitor.height);
+            const manager = new Background.BackgroundManager({
+                container: mGroup,
+                monitorIndex: monitor.index,
+                vignette: false,
+                useContentSize: false,
+            });
+            addBlur(manager.backgroundActor);
+            manager.connect('changed', () => addBlur(manager.backgroundActor));
+            group.add_child(mGroup);
+            this._overviewBgManagers.push(manager);
+        }
+        const tint = new St.Widget({
+            name: 'frost-overview-tint',
+            style: 'background-color: rgba(0, 0, 0, 0.25);',
+            reactive: false,
+        });
+        tint.add_constraint(new Clutter.BindConstraint({
+            source: global.stage,
+            coordinate: Clutter.BindCoordinate.SIZE,
+        }));
+        Main.layoutManager.overviewGroup.insert_child_at_index(tint, 0);
+        Main.layoutManager.overviewGroup.insert_child_at_index(group, 0);
+        this._overviewBgGroup = group;
+        this._overviewBgTint = tint;
+        this._overviewMonitorsId = Main.layoutManager.connect('monitors-changed', () => this._setupOverviewBg());
+    }
+
+    _teardownOverviewBg() {
+        if (this._overviewMonitorsId) {
+            Main.layoutManager.disconnect(this._overviewMonitorsId);
+            this._overviewMonitorsId = 0;
+        }
+        for (const m of this._overviewBgManagers ?? []) {
+            try { m.destroy(); } catch (_e) { /* destroyed */ }
+        }
+        this._overviewBgManagers = [];
+        this._overviewBgGroup?.destroy();
+        this._overviewBgGroup = null;
+        this._overviewBgTint?.destroy();
+        this._overviewBgTint = null;
+    }
+
     disable() {
+        this._teardownOverviewBg();
         this._injections?.clear();
         this._injections = null;
         this._folderBlurs?.forEach((effect, card) => card.remove_effect(effect));
@@ -841,7 +936,7 @@ export default class FrostExtension extends Extension {
 
         const blur = new St.Widget();
         const winCorner = cornerFor(win);
-        const effect = makeBlur(RADIUS, BRIGHTNESS, winCorner, CORNER_SMOOTHING, winCorner > 0 ? 1.0 : 0);
+        const effect = makeBlur(RADIUS, BRIGHTNESS, winCorner, CORNER_SMOOTHING, winCorner > 0 ? 1.0 : 0, GLASS_PRESET.window);
         if (effect)
             blur.add_effect(effect);
         actor.insert_child_at_index(blur, 0);

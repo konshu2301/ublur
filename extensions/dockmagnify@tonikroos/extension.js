@@ -8,9 +8,9 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 const MAX_SCALE = 1.55;      // peak icon magnification factor
 const WAVE_RADIUS = 2.25;    // raised-cosine wave half-width (in icon pitch units)
 const GAP_SCALE = 0.35;      // how much inter-icon gaps breathe with adjacent zoom
-const ENTER_SPEED = 14;      // exponential smoothing rate when magnifying (1/s)
-const EXIT_SPEED = 11;       // exponential smoothing rate when relaxing (1/s)
-const TRACK_SPEED = 24;      // pointer smoothing rate along the dock (1/s)
+const ENTER_SPEED = 24;      // exponential smoothing rate when magnifying (1/s)
+const EXIT_SPEED = 14;       // exponential smoothing rate when relaxing (1/s)
+const TRACK_SPEED = 28;      // pointer smoothing rate along the dock (1/s)
 const EDGE_PAD_X = 28;       // horizontal hysteresis padding around dock pill (px)
 const TOP_PAD_ACTIVE = 22;   // extra vertical hysteresis above magnified icons (px)
 const MIN_DT = 0.001;
@@ -77,6 +77,11 @@ export default class DockMagnify extends Extension {
             this._reset();
             this._stopLoop();
         });
+        this._overviewHiddenId = Main.overview.connect('hiding', () => {
+            this._on = false;
+            this._reset();
+            this._stopLoop();
+        });
     }
 
     disable() {
@@ -87,6 +92,10 @@ export default class DockMagnify extends Extension {
         if (this._overviewId) {
             Main.overview.disconnect(this._overviewId);
             this._overviewId = 0;
+        }
+        if (this._overviewHiddenId) {
+            Main.overview.disconnect(this._overviewHiddenId);
+            this._overviewHiddenId = 0;
         }
         this._stopLoop();
         if (this._timelineId && this._timeline) {
@@ -282,20 +291,20 @@ export default class DockMagnify extends Extension {
     }
 
     _isDockSettled(mon) {
-        if (this._slider && this._slider.slideX < 0.99)
+        if (this._slider && this._slider.slideX < 0.05)
             return false;
         const [bx, by] = this._bg.get_transformed_position();
         const [bw, bh] = this._bg.get_transformed_size();
         if (!Number.isFinite(bx + by + bw + bh) || bh < 20 || bw < 40)
             return false;
         const monBottom = mon.y + mon.height;
-        // Require the entire dock pill to be above the bottom edge so we never
-        // snapshot a mid-slide-up autohide frame as our resting baseline.
-        return (by + bh) <= monBottom + 2;
+        // Allow magnification immediately as the dock begins sliding up;
+        // dy = liveBgTop - base.bgTop keeps overlay icons locked to it.
+        return by < monBottom - 4;
     }
 
     _inZone(px, py) {
-        if (Main.overview.visible || !this._cont?.visible)
+        if (!this._cont?.visible)
             return false;
 
         const mon = Main.layoutManager.currentMonitor;
@@ -425,7 +434,7 @@ export default class DockMagnify extends Extension {
             return;
         }
 
-        // If the dock starts sliding back down while magnified, release cleanly.
+        // If the dock starts sliding completely off-screen while magnified, release cleanly.
         if (this._base && !settled) {
             this._on = false;
             this._reset();
@@ -554,15 +563,41 @@ export default class DockMagnify extends Extension {
 
             const entry = this._ensureCopy(o, sf);
             const scaledRatio = s / MAX_SCALE;
+            const iconBottom = o.bottom + dy - o.iconLift * s;
+            const iconTop = iconBottom - o.iconSize * s;
             entry.actor.set_position(
                 newCenterX - entry.side / 2,
-                o.bottom + dy - o.iconLift * s - entry.side
+                iconBottom - entry.side
             );
             entry.actor.scale_x = scaledRatio;
             entry.actor.scale_y = scaledRatio;
             try {
                 o.icon.opacity = 0;
             } catch (_e) { /* destroyed */ }
+
+            // Lift ONLY the currently hovered icon's tooltip above the magnified icon
+            try {
+                const label = o.it.label ?? o.it._label ?? o.it.child?.label;
+                if (label?.visible && label.get_stage()) {
+                    const isHovered = Boolean(o.it.hover || o.it.child?.hover);
+                    if (isHovered) {
+                        const ui = Main.layoutManager.uiGroup;
+                        if (label.get_parent() === ui && this._layer?.get_parent() === ui)
+                            ui.set_child_above_sibling(label, this._layer);
+                        const [lw, lh] = label.get_transformed_size();
+                        const lx = Math.round(newCenterX - lw / 2);
+                        const ly = Math.round(iconTop - lh - 10);
+                        label.set_position(lx, ly);
+                        if (label.opacity < 255) {
+                            label.remove_all_transitions();
+                            label.opacity = 255;
+                        }
+                    } else {
+                        label.remove_all_transitions();
+                        label.hide();
+                    }
+                }
+            } catch (_e) { /* label gone */ }
         }
     }
 

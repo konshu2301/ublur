@@ -50,4 +50,8 @@ float fb_blur_effect_get_liquid_glass (FbBlurEffect *self);
 void fb_blur_effect_set_liquid_glass (FbBlurEffect *self,
                                       float         liquid_glass);
 
+int fb_blur_effect_get_glass_preset (FbBlurEffect *self);
+void fb_blur_effect_set_glass_preset (FbBlurEffect *self,
+                                      int           glass_preset);
+
 G_END_DECLS
