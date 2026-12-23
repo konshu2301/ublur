@@ -312,13 +312,8 @@ export default class FrostExtension extends Extension {
             }
         };
         syncShell();
-        this._shellTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, () => {
+        this._shellTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 5, () => {
             syncShell();
-            return GLib.SOURCE_CONTINUE;
-        });
-        // idle safety net: clears any leftover blur squares after hovering
-        this._idleTimer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 5, () => {
-            global.stage.queue_redraw();
             return GLib.SOURCE_CONTINUE;
         });
     }
