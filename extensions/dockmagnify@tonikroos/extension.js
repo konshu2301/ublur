@@ -546,6 +546,25 @@ export default class DockMagnify extends Extension {
         const [, liveBgTop] = this._bg.get_transformed_position();
         const dy = Number.isFinite(liveBgTop) ? (liveBgTop - base.bgTop) : 0;
 
+        // Pick at most ONE tooltip to show this frame (closest hovered item to pointer)
+        let bestLabelIdx = -1;
+        let bestLabelDist = Infinity;
+        for (let i = 0; i < n; i++) {
+            const o = base.items[i];
+            const label = o.it.label ?? o.it._label ?? o.it.child?.label;
+            if (!label?.visible || !label.get_stage())
+                continue;
+            const isHovered = Boolean(o.it.hover || o.it.child?.hover);
+            if (!isHovered)
+                continue;
+            const cx = newLefts[i] + originShift + (o.width * scales[i]) / 2;
+            const dist = Math.abs(this._px - cx);
+            if (dist < bestLabelDist) {
+                bestLabelDist = dist;
+                bestLabelIdx = i;
+            }
+        }
+
         // 4. Translate real item containers horizontally so hover/click hitboxes
         //    and running dots stay aligned on the baseline WITHOUT scaling dots
         for (let i = 0; i < n; i++) {
@@ -575,12 +594,11 @@ export default class DockMagnify extends Extension {
                 o.icon.opacity = 0;
             } catch (_e) { /* destroyed */ }
 
-            // Lift ONLY the currently hovered icon's tooltip above the magnified icon
+            // Lift ONLY the single winning hovered icon's tooltip above the magnified icon
             try {
                 const label = o.it.label ?? o.it._label ?? o.it.child?.label;
                 if (label?.visible && label.get_stage()) {
-                    const isHovered = Boolean(o.it.hover || o.it.child?.hover);
-                    if (isHovered) {
+                    if (i === bestLabelIdx) {
                         const ui = Main.layoutManager.uiGroup;
                         if (label.get_parent() === ui && this._layer?.get_parent() === ui)
                             ui.set_child_above_sibling(label, this._layer);

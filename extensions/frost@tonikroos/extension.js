@@ -13,7 +13,6 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
-import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 // Prefer the extension's bundled FrostBlur library (Figma squircle mask + opacity-aware fade).
@@ -169,8 +168,9 @@ export default class FrostExtension extends Extension {
             this._folderBlurs.set(card, effect);
             card.connect('destroy', () => this._folderBlurs?.delete(card));
         };
+        const ext = this;
         const blurCard = (card, radius = MENU_RADIUS, brightness = MENU_BRIGHTNESS, corner = MENU_CORNER_RADIUS, smoothing = MENU_SMOOTH, preset = GLASS_PRESET.menu) => {
-            if (!card || this._folderBlurs.has(card))
+            if (!card || this._folderBlurs.has(card) || this._actorBlurs?.has(card))
                 return;
             const effect = makeBlur(radius, brightness, corner, smoothing, 1.0, preset);
             if (!effect)
@@ -180,16 +180,37 @@ export default class FrostExtension extends Extension {
             card.connect('destroy', () => this._folderBlurs?.delete(card));
         };
         this._injections = new InjectionManager();
+        const findModalCard = root => {
+            if (!root)
+                return null;
+            if (root.has_style_class_name?.('modal-dialog'))
+                return root;
+            for (const c of root.get_children?.() ?? []) {
+                const hit = findModalCard(c);
+                if (hit)
+                    return hit;
+            }
+            return null;
+        };
         this._injections.overrideMethod(ModalDialog.ModalDialog.prototype, 'open',
             original => function (...args) {
-                blurCard(this.dialogLayout, MENU_RADIUS, MENU_BRIGHTNESS, MODAL_RADIUS, MODAL_SMOOTH, GLASS_PRESET.modal);
-                return original.apply(this, args);
+                const res = original.apply(this, args);
+                const card = findModalCard(this.dialogLayout) ?? findModalCard(this) ?? this._dialog;
+                if (card)
+                    blurCard(card, MENU_RADIUS, MENU_BRIGHTNESS, MODAL_RADIUS, MODAL_SMOOTH, GLASS_PRESET.modal);
+                return res;
             });
         // Every remaining popup/context menu except Quick Settings outer container
         this._injections.overrideMethod(PopupMenu.PopupMenu.prototype, 'open',
             original => function (...args) {
-                if (this !== Main.panel.statusArea.quickSettings?.menu)
-                    blurCard(this.box, MENU_RADIUS, MENU_BRIGHTNESS, MENU_CORNER_RADIUS, MENU_SMOOTH, GLASS_PRESET.menu);
+                if (this !== Main.panel.statusArea.quickSettings?.menu) {
+                    ext._setBoxPointerRedirect(this._boxPointer);
+                    const isDate = this === Main.panel.statusArea.dateMenu?.menu;
+                    blurCard(this.box, MENU_RADIUS, MENU_BRIGHTNESS,
+                        isDate ? CAL_CORNER_RADIUS : MENU_CORNER_RADIUS,
+                        isDate ? CAL_SMOOTH : MENU_SMOOTH,
+                        isDate ? GLASS_PRESET.cal_events : GLASS_PRESET.menu);
+                }
                 return original.apply(this, args);
             });
         // Alt+Tab / App Switcher / Workspace Switcher cards
@@ -792,47 +813,79 @@ export default class FrostExtension extends Extension {
 
     _setupOverviewBg() {
         this._teardownOverviewBg();
-        const group = new Meta.BackgroundGroup({name: 'frost-overview-bg'});
-        this._overviewBgManagers = [];
-        const addBlur = actor => {
-            if (!actor || actor._frostOverviewBlurred)
-                return;
-            actor._frostOverviewBlurred = true;
-            actor.add_effect(new Shell.BlurEffect({
-                radius: 36,
-                brightness: 0.72,
-                mode: Shell.BlurMode.ACTOR,
-            }));
+        const og = Main.layoutManager.overviewGroup;
+        if (!og)
+            return;
+
+        const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
+        const getUri = () => {
+            const scheme = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).get_string('color-scheme');
+            const key = scheme === 'prefer-dark' ? 'picture-uri-dark' : 'picture-uri';
+            return settings.get_string(key) || settings.get_string('picture-uri') || '';
         };
-        for (const monitor of Main.layoutManager.monitors) {
-            const mGroup = new Meta.BackgroundGroup();
-            mGroup.set_position(monitor.x, monitor.y);
-            mGroup.set_size(monitor.width, monitor.height);
-            const manager = new Background.BackgroundManager({
-                container: mGroup,
-                monitorIndex: monitor.index,
-                vignette: false,
-                useContentSize: false,
-            });
-            addBlur(manager.backgroundActor);
-            manager.connect('changed', () => addBlur(manager.backgroundActor));
-            group.add_child(mGroup);
-            this._overviewBgManagers.push(manager);
-        }
-        const tint = new St.Widget({
-            name: 'frost-overview-tint',
-            style: 'background-color: rgba(0, 0, 0, 0.25);',
-            reactive: false,
-        });
-        tint.add_constraint(new Clutter.BindConstraint({
-            source: global.stage,
-            coordinate: Clutter.BindCoordinate.SIZE,
-        }));
-        Main.layoutManager.overviewGroup.insert_child_at_index(tint, 0);
-        Main.layoutManager.overviewGroup.insert_child_at_index(group, 0);
+
+        const group = new Clutter.Actor({name: 'frost-overview-bg', reactive: false});
+        const blurLayer = new Clutter.Actor({name: 'frost-overview-blur-layer', reactive: false});
+        const updateWall = () => {
+            if (blurLayer.get_parent() === group)
+                group.remove_child(blurLayer);
+            group.destroy_all_children();
+            blurLayer.destroy_all_children();
+            const uri = getUri();
+            if (!uri)
+                return;
+            for (const m of Main.layoutManager.monitors) {
+                // Opaque sharp wallpaper base (always clears framebuffer; visible when blur fades out)
+                group.add_child(new St.Widget({
+                    reactive: false,
+                    x: m.x,
+                    y: m.y,
+                    width: m.width,
+                    height: m.height,
+                    style: `background-image: url("${uri}"); background-size: cover; background-position: center;`,
+                }));
+                // Cached frosted wallpaper + subtle dark tint (cross-fades 1:1 with 3-finger gesture)
+                const wall = new St.Widget({
+                    reactive: false,
+                    x: m.x,
+                    y: m.y,
+                    width: m.width,
+                    height: m.height,
+                    style: `background-image: url("${uri}"); background-size: cover; background-position: center;`,
+                });
+                wall.add_effect(new Shell.BlurEffect({
+                    radius: 36,
+                    brightness: 0.72,
+                    mode: Shell.BlurMode.ACTOR,
+                }));
+                blurLayer.add_child(wall);
+                blurLayer.add_child(new St.Widget({
+                    reactive: false,
+                    x: m.x,
+                    y: m.y,
+                    width: m.width,
+                    height: m.height,
+                    style: 'background-color: rgba(0, 0, 0, 0.25);',
+                }));
+            }
+            group.add_child(blurLayer);
+        };
+        updateWall();
+
+        const syncOpacity = () => {
+            const adj = Main.overview._overview?._controls?._stateAdjustment;
+            const v = adj ? Math.max(0, Math.min(1, adj.value)) : (Main.overview.visible ? 1 : 0);
+            blurLayer.opacity = Math.round(v * 255);
+        };
+        const adj = Main.overview._overview?._controls?._stateAdjustment;
+        this._overviewAdj = adj ?? null;
+        this._overviewAdjId = adj ? adj.connect('notify::value', syncOpacity) : 0;
+        this._overviewBgSettings = settings;
+        this._overviewBgSettingsId = settings.connect('changed', updateWall);
+        this._overviewMonitorsId = Main.layoutManager.connect('monitors-changed', updateWall);
+        og.insert_child_at_index(group, 0);
         this._overviewBgGroup = group;
-        this._overviewBgTint = tint;
-        this._overviewMonitorsId = Main.layoutManager.connect('monitors-changed', () => this._setupOverviewBg());
+        syncOpacity();
     }
 
     _teardownOverviewBg() {
@@ -840,14 +893,18 @@ export default class FrostExtension extends Extension {
             Main.layoutManager.disconnect(this._overviewMonitorsId);
             this._overviewMonitorsId = 0;
         }
-        for (const m of this._overviewBgManagers ?? []) {
-            try { m.destroy(); } catch (_e) { /* destroyed */ }
+        if (this._overviewAdjId && this._overviewAdj) {
+            try { this._overviewAdj.disconnect(this._overviewAdjId); } catch (_e) { /* gone */ }
         }
-        this._overviewBgManagers = [];
+        this._overviewAdj = null;
+        this._overviewAdjId = 0;
+        if (this._overviewBgSettingsId && this._overviewBgSettings) {
+            try { this._overviewBgSettings.disconnect(this._overviewBgSettingsId); } catch (_e) { /* gone */ }
+        }
+        this._overviewBgSettings = null;
+        this._overviewBgSettingsId = 0;
         this._overviewBgGroup?.destroy();
         this._overviewBgGroup = null;
-        this._overviewBgTint?.destroy();
-        this._overviewBgTint = null;
     }
 
     disable() {
