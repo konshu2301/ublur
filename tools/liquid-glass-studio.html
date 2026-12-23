@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ublur Liquid Glass Studio — All Ubuntu Elements (1:1)</title>
+<style>
+  :root { --bg:#0f1115; --panel:#161920; --card:#1d212a; --line:#2a2f3b; --text:#eef1f6; --muted:#97a1b3; --acc:#4ea1ff; }
+  * { box-sizing:border-box; font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--text); display:grid; grid-template-columns:230px 1fr 310px; height:100vh; overflow:hidden; }
+  nav, aside { background:var(--panel); display:flex; flex-direction:column; overflow:hidden; }
+  nav { border-right:1px solid var(--line); }
+  aside { border-left:1px solid var(--line); }
+  .head { padding:13px 14px; border-bottom:1px solid var(--line); }
+  .head h1 { margin:0; font-size:14px; font-weight:650; letter-spacing:-0.01em; }
+  .head p { margin:3px 0 0; font-size:11px; color:var(--muted); }
+  .sets { flex:1; overflow:auto; padding:8px; display:flex; flex-direction:column; gap:4px; }
+  .set-btn { text-align:left; background:transparent; border:1px solid transparent; color:#cfd6e3; padding:8px 10px; border-radius:9px; cursor:pointer; font-size:12px; display:flex; justify-content:space-between; align-items:center; }
+  .set-btn:hover { background:#20242d; }
+  .set-btn.active { background:#1e2c40; border-color:#3569a8; color:#fff; font-weight:600; }
+  .set-btn small { font-size:10px; color:var(--muted); font-family:ui-monospace,monospace; }
+  main { position:relative; display:flex; flex-direction:column; overflow:hidden; background:#0b0d11; }
+  .topbar { display:flex; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); background:var(--panel); font-size:12px; flex-wrap:wrap; }
+  .chip { background:#232732; border:1px solid var(--line); color:#d5dbe7; padding:4px 9px; border-radius:7px; cursor:pointer; font-size:11px; }
+  .chip.active { background:var(--acc); color:#071220; border-color:var(--acc); font-weight:600; }
+  .spacer { flex:1; }
+  .stage-wrap { flex:1; position:relative; overflow:auto; display:grid; place-items:center; }
+  canvas { display:block; max-width:100%; max-height:100%; cursor:grab; }
+  canvas:active { cursor:grabbing; }
+  .tweaks { flex:1; overflow:auto; padding:10px 14px; }
+  .grp { margin-bottom:14px; }
+  .grp h3 { margin:0 0 8px; font-size:10px; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); }
+  .row { margin-bottom:9px; }
+  .row label { display:flex; justify-content:space-between; font-size:11.5px; color:#d8deea; margin-bottom:3px; }
+  .row input[type=range] { width:100%; accent-color:var(--acc); margin:0; }
+  .foot { padding:10px 12px; border-top:1px solid var(--line); display:grid; gap:6px; }
+  .foot-row { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  button.btn { background:#232732; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:7px 8px; font-size:11.5px; cursor:pointer; }
+  button.btn:hover { background:#2b303d; }
+  button.btn.primary { background:var(--acc); border-color:var(--acc); color:#081220; font-weight:600; }
+</style>
+</head>
+<body>
+<nav>
+  <div class="head">
+    <h1>ublur Elements (1:1)</h1>
+    <p>Every blurred surface in Ubuntu</p>
+  </div>
+  <div class="sets" id="setList"></div>
+</nav>
+
+<main>
+  <div class="topbar">
+    <span style="color:var(--muted)">Backdrop:</span>
+    <button class="chip active" data-bg="tahoe">Tahoe</button>
+    <button class="chip" data-bg="sunset">Sunset</button>
+    <button class="chip" data-bg="code">Code</button>
+    <button class="chip" data-bg="grid">Light Grid</button>
+    <button class="chip" data-bg="custom" id="btnCustomBg">Custom Wallpaper</button>
+    <input type="file" id="bgFileIn" accept="image/*" hidden />
+    <span class="spacer"></span>
+    <span id="info" style="font-family:ui-monospace,monospace;font-size:11px;color:var(--muted)"></span>
+  </div>
+  <div class="stage-wrap">
+    <canvas id="gl" width="1120" height="700"></canvas>
+  </div>
+</main>
+
+<aside>
+  <div class="head">
+    <h1 id="tweakTitle">Quick Settings</h1>
+    <p id="tweakSub">Independent advanced tweaks</p>
+  </div>
+  <div class="tweaks" id="tweaks"></div>
+  <div class="foot">
+    <button class="btn primary" id="btnApplyPC">Apply to PC (Live)</button>
+    <div id="applyMsg" style="font-size:10.5px;color:#97a1b3;min-height:14px;font-family:ui-monospace,monospace"></div>
+    <div class="foot-row">
+      <button class="btn" id="btnCopySet">Copy Set</button>
+      <button class="btn" id="btnPasteSet">Paste Set</button>
+    </div>
+    <div class="foot-row">
+      <button class="btn" id="btnExportSet">Export Set</button>
+      <button class="btn" id="btnImportSet">Import Set</button>
+    </div>
+    <div class="foot-row">
+      <button class="btn" id="btnExport">Export All</button>
+      <button class="btn" id="btnImport">Import All</button>
+    </div>
+    <div class="foot-row">
+      <button class="btn" id="btnReset">Reset Set</button>
+      <button class="btn" id="btnCenter">Recenter</button>
+    </div>
+    <input type="file" id="fileIn" accept=".json" hidden />
+    <input type="file" id="fileInSet" accept=".json" hidden />
+  </div>
+</aside>
+
+<script>
+const BASE_OPTICS = {
+  frost: 1.5,
+  tintColor: '#ffffff', tintAlpha: 0.0,
+  depthRatio: 0.42, maxDepth: 42, slopePow: 2.80, slopeGain: 0.90,
+  thick: 140, iorCenter: 1.40, iorSpread: 0.109, lightAngle: -53,
+  uMode: 'white', uAlpha: 0.35, uX: 0, uY: 40, uBlur: 30, uSpread: -40,
+  lMode: 'white', lAlpha: 0.25, lX: 0, lY: -40, lBlur: 20, lSpread: -40,
+  whiteRim: 0.72, whiteRimWidth: 1.15, whiteRimSpread: 0.65,
+  blackRim: 0.28, blackRimWidth: 0.85, blackRimSpread: 0.70,
+  prismTint: 0.12,
+  shadowY: 5, shadowBlur: 33, shadowSpread: -16, shadowAlpha: 0.07,
+};
+
+const SETS = [
+  { id:'qs_media',    name:'QS Media Card',      src:'extension.js:mac-media',        w:160, h:160, r:35, smooth:0.60, frost:7,  bright:0.78, label:'Not Playing' },
+  { id:'qs_slider',   name:'QS Slider Bar',      src:'extension.js:quick-slider',     w:336, h:72,  r:27, smooth:0.60, frost:7,  bright:0.78, label:'Display · Sound' },
+  { id:'qs_toggle',   name:'QS Toggle Pill',     src:'extension.js:quick-toggle',     w:160, h:72,  r:36, smooth:0.00, frost:7,  bright:0.78, label:'Wi-Fi · Bluetooth' },
+  { id:'qs_sys',      name:'QS System Circle',   src:'extension.js:power-item',       w:52,  h:52,  r:26, smooth:0.00, frost:7,  bright:0.78, label:'⏻' },
+  { id:'qs_card',     name:'QS Generic Card',    src:'extension.js:_styleQuickItem',  w:160, h:72,  r:22, smooth:0.60, frost:7,  bright:0.78, label:'Focus · Mode' },
+  { id:'dock',        name:'Dock Background',    src:'panel.css:#dashtodockContainer',w:620, h:74,  r:32, smooth:0.60, frost:6,  bright:0.80, label:'Dock' },
+  { id:'window',      name:'Floating Window',    src:'extension.js:cornerFor(win)',   w:560, h:380, r:29, smooth:0.60, frost:6,  bright:0.80, label:'Calculator / GTK4' },
+  { id:'menu',        name:'Popup / Panel Menu', src:'extension.js:PopupMenu.box',    w:320, h:260, r:24, smooth:0.60, frost:10, bright:0.80, label:'Date / Wi-Fi Menu' },
+  { id:'modal',       name:'Modal Dialog',       src:'extension.js:ModalDialog',      w:420, h:190, r:24, smooth:0.60, frost:10, bright:0.80, label:'Authentication' },
+  { id:'folder',      name:'App Folder Dialog',  src:'extension.js:addFolderDialog',  w:520, h:420, r:64, smooth:0.60, frost:10, bright:0.80, label:'Utilities' },
+  { id:'switcher',    name:'Alt+Tab Switcher',   src:'extension.js:SwitcherPopup',    w:520, h:130, r:26, smooth:0.60, frost:10, bright:0.80, label:'App Switcher' },
+  { id:'notif',       name:'Notification Banner',src:'extension.js:MessageTray',      w:380, h:96,  r:22, smooth:0.60, frost:10, bright:0.80, label:'New Message' },
+  { id:'osd',         name:'OSD Popup',          src:'extension.js:osdWindowManager', w:260, h:100, r:28, smooth:0.60, frost:10, bright:0.80, label:'Volume 72%' },
+  { id:'cal_events',  name:'Calendar / Events',  src:'panel.css:.events-button',      w:280, h:68,  r:18, smooth:0.60, frost:8,  bright:0.80, label:'Today · No Events' },
+];
+
+const state = {};
+for (const s of SETS) {
+  state[s.id] = { ...BASE_OPTICS, r: s.r, smooth: s.smooth, frost: s.frost };
+}
+
+const GROUPS = [
+  ['Geometry & Filter', [
+    ['r', 'Corner Radius (px)', 0, 80, 1],
+    ['smooth', 'Corner Smoothing', 0, 1, 0.05],
+    ['frost', 'Frost Blur (px)', 0, 24, 0.5],
+    ['tintColor', 'Tint Color', 'color'],
+    ['tintAlpha', 'Tint Opacity', 0, 0.8, 0.01],
+  ]],
+  ['Optics & Refraction', [
+    ['depthRatio', 'Depth Ratio', 0.1, 1.0, 0.01],
+    ['maxDepth', 'Max Depth (px)', 6, 180, 1],
+    ['slopePow', 'Slope Power', 0.8, 5.0, 0.05],
+    ['slopeGain', 'Slope Gain', 0.0, 2.0, 0.02],
+    ['thick', 'Thickness', 0, 240, 2],
+    ['iorCenter', 'IOR Center', 1.05, 1.8, 0.01],
+    ['iorSpread', 'Dispersion Δ', 0, 0.30, 0.002],
+  ]],
+  ['Inner Shadow — Upper (Figma)', [
+    ['uMode', 'Color', 'toggle'],
+    ['uAlpha', 'Opacity', 0, 1.0, 0.01],
+    ['uX', 'Offset X (px)', -80, 80, 1],
+    ['uY', 'Offset Y (px)', -160, 160, 1],
+    ['uBlur', 'Blur (px)', 0, 100, 1],
+    ['uSpread', 'Spread (px)', -80, 40, 1],
+  ]],
+  ['Inner Shadow — Lower (Figma)', [
+    ['lMode', 'Color', 'toggle'],
+    ['lAlpha', 'Opacity', 0, 1.0, 0.01],
+    ['lX', 'Offset X (px)', -80, 80, 1],
+    ['lY', 'Offset Y (px)', -160, 160, 1],
+    ['lBlur', 'Blur (px)', 0, 100, 1],
+    ['lSpread', 'Spread (px)', -80, 40, 1],
+  ]],
+  ['White Rim', [
+    ['whiteRim', 'White Rim Strength', 0, 1.5, 0.01],
+    ['whiteRimWidth', 'White Rim Width (px)', 0.2, 4.0, 0.05],
+    ['whiteRimSpread', 'White Rim Spread (Edge)', 0, 1.0, 0.01],
+    ['prismTint', 'Prism Tint', 0, 0.6, 0.01],
+  ]],
+  ['Black Rim', [
+    ['blackRim', 'Black Rim Strength', 0, 1.0, 0.01],
+    ['blackRimWidth', 'Black Rim Width (px)', 0.2, 4.0, 0.05],
+    ['blackRimSpread', 'Black Rim Spread (px)', 0, 8.0, 0.1],
+  ]],
+  ['Drop Shadow', [
+    ['shadowY', 'Offset Y', -10, 30, 1],
+    ['shadowBlur', 'Blur', 0, 80, 1],
+    ['shadowSpread', 'Spread', -30, 20, 1],
+    ['shadowAlpha', 'Opacity', 0, 0.6, 0.01],
+  ]],
+];
+
+let activeId = 'qs_media';
+let bgMode = 'tahoe';
+let customBgImg = null;
+let customBgUrl = null;
+let cardPos = { x: 560, y: 350 };
+let dragging = false, dragOff = { x:0, y:0 };
+
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl', { antialias:true, premultipliedAlpha:false });
+const W = canvas.width, H = canvas.height;
+
+// Build crisp offscreen backdrop texture
+const bgCanvas = document.createElement('canvas');
+bgCanvas.width = W; bgCanvas.height = H;
+const bctx = bgCanvas.getContext('2d');
+
+function drawBackdrop(mode) {
+  bctx.clearRect(0, 0, W, H);
+  if (mode === 'tahoe') {
+    const g = bctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#10213d'); g.addColorStop(0.5, '#2b4a78'); g.addColorStop(1, '#121826');
+    bctx.fillStyle = g; bctx.fillRect(0, 0, W, H);
+    // Warm sunlit wave curves like macOS Tahoe wallpaper
+    for (let i = 0; i < 6; i++) {
+      bctx.beginPath();
+      bctx.moveTo(0, 180 + i * 75);
+      bctx.bezierCurveTo(320, 40 + i * 90, 720, 560 - i * 40, W, 220 + i * 70);
+      bctx.lineWidth = 48 - i * 5;
+      bctx.strokeStyle = i % 2 === 0 ? 'rgba(235,190,150,0.42)' : 'rgba(110,175,255,0.34)';
+      bctx.stroke();
+    }
+    bctx.fillStyle = 'rgba(255,255,255,0.72)';
+    bctx.font = '600 42px Inter, sans-serif';
+    bctx.fillText('macOS Tahoe · Liquid Glass', 270, 260);
+    bctx.font = '500 22px ui-monospace, monospace';
+    bctx.fillStyle = 'rgba(255,255,255,0.55)';
+    bctx.fillText('Drag the glass element over waves & text to inspect refraction', 175, 460);
+  } else if (mode === 'sunset') {
+    const g = bctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#ff7b54'); g.addColorStop(0.5, '#8b3a62'); g.addColorStop(1, '#1f2b54');
+    bctx.fillStyle = g; bctx.fillRect(0, 0, W, H);
+    for (let x = 0; x < W; x += 64) {
+      bctx.fillStyle = x % 128 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)';
+      bctx.fillRect(x, 0, 22, H);
+    }
+    bctx.fillStyle = '#fff'; bctx.font = '700 54px Inter, sans-serif';
+    bctx.fillText('DISPERSION TEST', 300, 365);
+  } else if (mode === 'code') {
+    bctx.fillStyle = '#181a20'; bctx.fillRect(0, 0, W, H);
+    const lines = [
+      'float depth = clamp(halfMin * 0.42, 2.0, min(halfMin, 42.0));',
+      'float rInv = pow(1.0 - u, 2.80);',
+      'vec2 grad = fb_grad_no_crease(pos, size, k);',
+      'vec3 N = normalize(vec3(n2 * rInv * 0.90, nz));',
+      'vec2 off0 = refract(I, N, 1.0 / 1.3455).xy * scale;',
+      'vec2 off6 = refract(I, N, 1.0 / 1.4545).xy * scale;',
+      'float spec = rim * (0.22 + 0.78 * key + 0.46 * bounce);',
+    ];
+    bctx.font = '18px ui-monospace, monospace';
+    for (let y = 40; y < H; y += 34) {
+      bctx.fillStyle = ['#7ee787','#79c0ff','#d2a8ff','#ffa657','#ff7b72'][(y/34|0)%5];
+      bctx.fillText(lines[(y/34|0) % lines.length], 40 + ((y%102)*0.4), y);
+    }
+  } else if (mode === 'custom' && customBgImg) {
+    const iw = customBgImg.naturalWidth, ih = customBgImg.naturalHeight;
+    const scale = Math.max(W / iw, H / ih);
+    const dw = iw * scale, dh = ih * scale;
+    bctx.drawImage(customBgImg, (W - dw) * 0.5, (H - dh) * 0.5, dw, dh);
+  } else {
+    bctx.fillStyle = '#eef2f7'; bctx.fillRect(0, 0, W, H);
+    bctx.strokeStyle = 'rgba(20,30,50,0.14)'; bctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 28) { bctx.beginPath(); bctx.moveTo(x, 0); bctx.lineTo(x, H); bctx.stroke(); }
+    for (let y = 0; y < H; y += 28) { bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(W, y); bctx.stroke(); }
+    bctx.fillStyle = '#1b2434'; bctx.font = '700 44px Inter, sans-serif';
+    bctx.fillText('LIGHT MODE CONTRAST', 290, 360);
+  }
+}
+
+function makeTex(w, h) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  if (w && h) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  return t;
+}
+function makeFbo(tex) {
+  const f = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  return f;
+}
+
+const bgTex = makeTex();
+const blurTexA = makeTex(W, H), blurTexB = makeTex(W, H);
+const fboA = makeFbo(blurTexA), fboB = makeFbo(blurTexB);
+gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+function uploadBackdrop() {
+  drawBackdrop(bgMode);
+  gl.bindTexture(gl.TEXTURE_2D, bgTex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgCanvas);
+}
+
+const VS = `attribute vec2 p; varying vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0.0,1.0); }`;
+const BLUR_FS = `precision mediump float;
+uniform sampler2D u_tex; uniform vec2 u_dir; uniform float u_rad; varying vec2 vUv;
+void main(){
+  if (u_rad < 0.25) { gl_FragColor = texture2D(u_tex, vUv); return; }
+  float sigma = max(u_rad * 0.58, 0.5);
+  vec3 acc = vec3(0.0); float wsum = 0.0;
+  for (int i = -12; i <= 12; i++) {
+    float x = float(i);
+    float w = exp(-(x*x)/(2.0*sigma*sigma));
+    acc += texture2D(u_tex, clamp(vUv + u_dir * x, 0.001, 0.999)).rgb * w;
+    wsum += w;
+  }
+  gl_FragColor = vec4(acc / wsum, 1.0);
+}`;
+
+const MAIN_FS = `precision highp float;
+uniform sampler2D u_bg; uniform sampler2D u_blur;
+uniform vec2 u_res; uniform vec2 u_center; uniform vec2 u_size;
+uniform float u_r; uniform float u_smooth;
+uniform vec3 u_tintColor; uniform float u_tintAlpha;
+uniform float u_depthRatio; uniform float u_maxDepth; uniform float u_slopePow; uniform float u_slopeGain;
+uniform float u_thick; uniform float u_iorCenter; uniform float u_iorSpread;
+uniform vec2 u_lightDir;
+uniform float u_uCol; uniform float u_uAlpha; uniform float u_uX; uniform float u_uY; uniform float u_uBlur; uniform float u_uSpread;
+uniform float u_lCol; uniform float u_lAlpha; uniform float u_lX; uniform float u_lY; uniform float u_lBlur; uniform float u_lSpread;
+uniform float u_whiteRim; uniform float u_whiteRimWidth; uniform float u_whiteRimSpread;
+uniform float u_blackRim; uniform float u_blackRimWidth; uniform float u_blackRimSpread;
+uniform float u_prismTint;
+uniform float u_shY; uniform float u_shBlur; uniform float u_shSpread; uniform float u_shAlpha;
+varying vec2 vUv;
+
+float smin2(float a, float b, float k){
+  float h = max(k - abs(a - b), 0.0) / max(k, 0.001);
+  return min(a, b) - h * h * k * 0.25;
+}
+float sdRoundRect(vec2 p, vec2 b, float r){
+  vec2 q = abs(p) - b + r;
+  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+vec2 gradNoCrease(vec2 p, vec2 b, float k){
+  float invK = 0.5 / max(k, 0.001);
+  float ax = p.x + b.x, bx = b.x - p.x;
+  float ay = p.y + b.y, by = b.y - p.y;
+  float dx = smin2(ax, bx, k), dy = smin2(ay, by, k);
+  float wx = clamp(0.5 + (bx - ax) * invK, 0.0, 1.0);
+  float wy = clamp(0.5 + (by - ay) * invK, 0.0, 1.0);
+  float wxy = clamp(0.5 + (dy - dx) * invK, 0.0, 1.0);
+  return vec2(-wxy * (2.0 * wx - 1.0), -(1.0 - wxy) * (2.0 * wy - 1.0));
+}
+void main(){
+  vec2 px = vec2(vUv.x * u_res.x, (1.0 - vUv.y) * u_res.y);
+  vec2 lp = px - u_center;
+  vec2 halfS = u_size * 0.5;
+  float maxR = min(halfS.x, halfS.y);
+  float rEff = clamp(u_r * (1.0 + u_smooth * 0.14), 0.0, maxR);
+  float dist = sdRoundRect(lp, halfS, rEff);
+  vec3 bg = texture2D(u_bg, vUv).rgb;
+  // Drop shadow
+  float sDist = sdRoundRect(lp - vec2(0.0, u_shY), halfS + vec2(u_shSpread), max(0.0, rEff + u_shSpread));
+  float sh = (1.0 - smoothstep(-u_shBlur * 0.1, max(u_shBlur, 1.0), sDist)) * u_shAlpha;
+  vec3 outCol = bg * (1.0 - sh);
+  float m = 1.0 - smoothstep(-0.7, 0.7, dist);
+  if (m > 0.001) {
+    float halfMin = min(u_size.x, u_size.y) * 0.5;
+    float depth = clamp(halfMin * u_depthRatio, 2.0, min(halfMin, u_maxDepth));
+    vec2 colUV = vUv;
+    vec3 col;
+    if (-dist >= depth) {
+      col = mix(texture2D(u_blur, colUV).rgb, u_tintColor, u_tintAlpha);
+    } else {
+      float u = clamp(-dist / depth, 0.0, 1.0);
+      float rInv = pow(1.0 - u, u_slopePow);
+      vec2 grad = gradNoCrease(lp, halfS, max(depth * 1.5, 4.0));
+      float glen = length(grad);
+      vec2 n2 = glen > 0.0001 ? grad / glen : vec2(0.0, -1.0);
+      float nz = sqrt(max(1.0 - rInv * rInv * 0.88, 0.06));
+      vec3 N = normalize(vec3(n2 * rInv * u_slopeGain, nz));
+      vec3 I = vec3(0.0, 0.0, -1.0);
+      vec2 scale = vec2(1.0 / u_res.x, -1.0 / u_res.y) * u_thick;
+      vec3 r0 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter - u_iorSpread*0.500)).xy * scale, 0.001, 0.999)).rgb;
+      vec3 r1 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter - u_iorSpread*0.333)).xy * scale, 0.001, 0.999)).rgb;
+      vec3 r2 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter - u_iorSpread*0.167)).xy * scale, 0.001, 0.999)).rgb;
+      vec3 r3 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter)).xy * scale, 0.001, 0.999)).rgb;
+      vec3 r4 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter + u_iorSpread*0.167)).xy * scale, 0.001, 0.999)).rgb;
+      vec3 r5 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter + u_iorSpread*0.333)).xy * scale, 0.001, 0.999)).rgb;
+      vec3 r6 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter + u_iorSpread*0.500)).xy * scale, 0.001, 0.999)).rgb;
+      col = (r0*vec3(0.42,0.04,0.0)+r1*vec3(0.34,0.16,0.0)+r2*vec3(0.20,0.28,0.0)+r3*vec3(0.0,0.36,0.10)+r4*vec3(0.0,0.16,0.30)+r5*vec3(0.0,0.0,0.38)+r6*vec3(0.04,0.0,0.22));
+      col = mix(col, u_tintColor, u_tintAlpha);
+      // Dual rim: crisp white inner rim with descending edge gradient from center outward
+      float wRim = (1.0 - smoothstep(0.0, max(u_whiteRimWidth, 0.2), abs(dist + u_whiteRimWidth * 0.5))) * u_whiteRim;
+      float wT = clamp(1.0 - (1.0 - abs(n2.y)) / max(u_whiteRimSpread, 0.001), 0.0, 1.0);
+      float wArc = wT * wT;
+      float wBias = wArc * (0.85 + 0.15 * max(0.0, -n2.y));
+      col += vec3(1.0 + u_prismTint * n2.x, 1.0, 1.0 - u_prismTint * n2.x) * (wRim * wBias);
+    }
+    // Figma-exact inner shadows (shifted + spread rounded-rect SDF, zero texture taps, zero seam cut)
+    if (u_uAlpha > 0.001) {
+      float sdU = sdRoundRect(lp - vec2(u_uX, u_uY), halfS - vec2(u_uSpread), max(0.0, rEff - u_uSpread));
+      float bU = max(u_uBlur, 0.5) * 0.5;
+      float mU = smoothstep(-bU, bU, sdU) * u_uAlpha;
+      col = mix(col, vec3(u_uCol), mU);
+    }
+    if (u_lAlpha > 0.001) {
+      float sdL = sdRoundRect(lp - vec2(u_lX, u_lY), halfS - vec2(u_lSpread), max(0.0, rEff - u_lSpread));
+      float bL = max(u_lBlur, 0.5) * 0.5;
+      float mL = smoothstep(-bL, bL, sdL) * u_lAlpha;
+      col = mix(col, vec3(u_lCol), mL);
+    }
+    col = clamp(max(vec3(0.0), col), 0.0, 1.0);
+    outCol = mix(outCol, col, m);
+  }
+  // Outer black hairline rim sits right on the card perimeter (visible on light & dark wallpapers)
+  float bDist = abs(dist - u_blackRimWidth * 0.25);
+  float bCore = 1.0 - smoothstep(0.0, max(u_blackRimWidth, 0.2), bDist);
+  float bEdge = 1.0 - smoothstep(0.0, max(u_blackRimWidth + u_blackRimSpread, 0.25), bDist);
+  float bRim = mix(bCore, bEdge, 0.55) * u_blackRim;
+  outCol *= (1.0 - clamp(bRim, 0.0, 1.0));
+  gl_FragColor = vec4(outCol, 1.0);
+}`;
+
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+function link(fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(gl.VERTEX_SHADER, VS));
+  gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  return p;
+}
+const blurProg = link(BLUR_FS), mainProg = link(MAIN_FS);
+const quad = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+
+function bindQuad(prog) {
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+}
+
+function render() {
+  const sDef = SETS.find(x => x.id === activeId);
+  const st = state[activeId];
+  // 2-pass separable Gaussian frost
+  gl.useProgram(blurProg); bindQuad(blurProg);
+  const uTex = gl.getUniformLocation(blurProg, 'u_tex');
+  const uDir = gl.getUniformLocation(blurProg, 'u_dir');
+  const uRad = gl.getUniformLocation(blurProg, 'u_rad');
+  gl.uniform1f(uRad, st.frost);
+  // H pass 1
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fboA); gl.viewport(0, 0, W, H);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bgTex);
+  gl.uniform1i(uTex, 0); gl.uniform2f(uDir, 1.0/W, 0.0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  // V pass 1
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fboB);
+  gl.bindTexture(gl.TEXTURE_2D, blurTexA); gl.uniform2f(uDir, 0.0, 1.0/H); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  // Main shader
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+  gl.useProgram(mainProg); bindQuad(mainProg);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bgTex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, blurTexB);
+  const U = n => gl.getUniformLocation(mainProg, n);
+  gl.uniform1i(U('u_bg'), 0); gl.uniform1i(U('u_blur'), 1);
+  gl.uniform2f(U('u_res'), W, H);
+  gl.uniform2f(U('u_center'), cardPos.x, cardPos.y);
+  gl.uniform2f(U('u_size'), sDef.w, sDef.h);
+  gl.uniform1f(U('u_r'), st.r); gl.uniform1f(U('u_smooth'), st.smooth);
+  const hx = (st.tintColor || '#ffffff').replace('#', '');
+  const tr = parseInt(hx.slice(0, 2), 16) / 255, tg = parseInt(hx.slice(2, 4), 16) / 255, tb = parseInt(hx.slice(4, 6), 16) / 255;
+  gl.uniform3f(U('u_tintColor'), isNaN(tr) ? 1 : tr, isNaN(tg) ? 1 : tg, isNaN(tb) ? 1 : tb);
+  gl.uniform1f(U('u_tintAlpha'), st.tintAlpha || 0);
+  gl.uniform1f(U('u_depthRatio'), st.depthRatio); gl.uniform1f(U('u_maxDepth'), st.maxDepth);
+  gl.uniform1f(U('u_slopePow'), st.slopePow); gl.uniform1f(U('u_slopeGain'), st.slopeGain);
+  gl.uniform1f(U('u_thick'), st.thick); gl.uniform1f(U('u_iorCenter'), st.iorCenter); gl.uniform1f(U('u_iorSpread'), st.iorSpread);
+  const la = ((st.lightAngle - 90) * Math.PI) / 180;
+  gl.uniform2f(U('u_lightDir'), Math.cos(la), Math.sin(la));
+  gl.uniform1f(U('u_uCol'), st.uMode === 'black' ? 0.0 : 1.0);
+  gl.uniform1f(U('u_uAlpha'), st.uAlpha ?? 0.35);
+  gl.uniform1f(U('u_uX'), st.uX ?? 0);
+  gl.uniform1f(U('u_uY'), st.uY ?? 40);
+  gl.uniform1f(U('u_uBlur'), st.uBlur ?? 30);
+  gl.uniform1f(U('u_uSpread'), st.uSpread ?? -40);
+  gl.uniform1f(U('u_lCol'), st.lMode === 'black' ? 0.0 : 1.0);
+  gl.uniform1f(U('u_lAlpha'), st.lAlpha ?? 0.25);
+  gl.uniform1f(U('u_lX'), st.lX ?? 0);
+  gl.uniform1f(U('u_lY'), st.lY ?? -40);
+  gl.uniform1f(U('u_lBlur'), st.lBlur ?? 20);
+  gl.uniform1f(U('u_lSpread'), st.lSpread ?? -40);
+  gl.uniform1f(U('u_whiteRim'), st.whiteRim); gl.uniform1f(U('u_whiteRimWidth'), st.whiteRimWidth);
+  gl.uniform1f(U('u_whiteRimSpread'), st.whiteRimSpread);
+  gl.uniform1f(U('u_blackRim'), st.blackRim); gl.uniform1f(U('u_blackRimWidth'), st.blackRimWidth);
+  gl.uniform1f(U('u_blackRimSpread'), st.blackRimSpread);
+  gl.uniform1f(U('u_prismTint'), st.prismTint);
+  gl.uniform1f(U('u_shY'), st.shadowY); gl.uniform1f(U('u_shBlur'), st.shadowBlur);
+  gl.uniform1f(U('u_shSpread'), st.shadowSpread); gl.uniform1f(U('u_shAlpha'), st.shadowAlpha);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  document.getElementById('info').textContent = `${sDef.w}×${sDef.h} · ${sDef.src} · r=${st.r} frost=${st.frost}`;
+}
+
+function buildSetList() {
+  const el = document.getElementById('setList');
+  el.innerHTML = SETS.map(s => `<button class="set-btn ${s.id===activeId?'active':''}" data-id="${s.id}"><span>${s.name}</span><small>${s.w}×${s.h}</small></button>`).join('');
+  el.querySelectorAll('.set-btn').forEach(b => b.onclick = () => { activeId = b.dataset.id; buildSetList(); buildTweaks(); render(); });
+}
+
+function buildTweaks() {
+  const sDef = SETS.find(x => x.id === activeId);
+  const st = state[activeId];
+  document.getElementById('tweakTitle').textContent = sDef.name;
+  document.getElementById('tweakSub').textContent = `${sDef.src} (${sDef.w}×${sDef.h})`;
+  const el = document.getElementById('tweaks');
+  el.innerHTML = '';
+  for (const [title, items] of GROUPS) {
+    const g = document.createElement('div'); g.className = 'grp';
+    g.innerHTML = `<h3>${title}</h3>`;
+    for (const [k, label, min, max, step] of items) {
+      const row = document.createElement('div'); row.className = 'row';
+      if (min === 'color') {
+        row.innerHTML = `<label><span>${label}</span><span id="v_${k}" style="font-family:ui-monospace,monospace">${st[k]}</span></label><input type="color" value="${st[k]}" style="width:100%;height:26px;border:1px solid var(--line);border-radius:6px;background:transparent;cursor:pointer;padding:1px" />`;
+        const inp = row.querySelector('input');
+        inp.oninput = () => { st[k] = inp.value; document.getElementById('v_'+k).textContent = st[k]; render(); };
+      } else if (min === 'toggle') {
+        const cur = st[k] || 'white';
+        row.innerHTML = `<label><span>${label}</span><span id="v_${k}" style="font-family:ui-monospace,monospace">${cur}</span></label><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px"><button type="button" class="chip ${cur==='white'?'active':''}" data-m="white">White</button><button type="button" class="chip ${cur==='black'?'active':''}" data-m="black">Black</button></div>`;
+        row.querySelectorAll('button').forEach(btn => btn.onclick = () => {
+          st[k] = btn.dataset.m;
+          document.getElementById('v_'+k).textContent = st[k];
+          row.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+          render();
+        });
+      } else {
+        row.innerHTML = `<label><span>${label}</span><span id="v_${k}">${st[k]}</span></label><input type="range" min="${min}" max="${max}" step="${step}" value="${st[k]}" />`;
+        const inp = row.querySelector('input');
+        inp.oninput = () => { st[k] = Number(inp.value); document.getElementById('v_'+k).textContent = st[k]; render(); };
+      }
+      g.appendChild(row);
+    }
+    el.appendChild(g);
+  }
+}
+
+document.querySelectorAll('.chip[data-bg]').forEach(b => b.onclick = () => {
+  if (b.dataset.bg === 'custom' && (!customBgImg || bgMode === 'custom')) {
+    document.getElementById('bgFileIn').click();
+    return;
+  }
+  bgMode = b.dataset.bg;
+  document.querySelectorAll('.chip[data-bg]').forEach(c => c.classList.toggle('active', c === b));
+  uploadBackdrop(); render();
+});
+document.getElementById('bgFileIn').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (customBgUrl) URL.revokeObjectURL(customBgUrl);
+  customBgUrl = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    customBgImg = img;
+    bgMode = 'custom';
+    document.querySelectorAll('.chip[data-bg]').forEach(c => c.classList.toggle('active', c.dataset.bg === 'custom'));
+    uploadBackdrop(); render();
+  };
+  img.src = customBgUrl;
+  e.target.value = '';
+};
+document.getElementById('btnApplyPC').onclick = async () => {
+  const msg = document.getElementById('applyMsg');
+  const btn = document.getElementById('btnApplyPC');
+  btn.disabled = true;
+  msg.style.color = '#97a1b3';
+  msg.textContent = 'Applying & rebuilding FrostBlur...';
+  try {
+    const res = await fetch('/api/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ activeId, set: state[activeId], sets: state }),
+    });
+    const data = await res.json();
+    if (data.ok) {
+      msg.style.color = '#7ee787';
+      msg.textContent = 'Applied & rebuilt OK — log out/in to refresh';
+    } else {
+      msg.style.color = '#ff7b72';
+      msg.textContent = 'Error: ' + (data.log || 'apply failed').split('\n').slice(-2).join(' ');
+    }
+  } catch (_) {
+    msg.style.color = '#ffa657';
+    msg.textContent = 'Start bridge: python3 tools/studio_server.py';
+  } finally {
+    btn.disabled = false;
+  }
+};
+document.getElementById('btnReset').onclick = () => {
+  const s = SETS.find(x => x.id === activeId);
+  state[activeId] = { ...BASE_OPTICS, r: s.r, smooth: s.smooth, frost: s.frost };
+  buildTweaks(); render();
+};
+document.getElementById('btnCenter').onclick = () => { cardPos = { x: W/2, y: H/2 }; render(); };
+let setClip = null;
+const flash = (id, msg) => {
+  const b = document.getElementById(id), orig = b.textContent;
+  b.textContent = msg; setTimeout(() => b.textContent = orig, 900);
+};
+document.getElementById('btnCopySet').onclick = async () => {
+  setClip = { ...state[activeId] };
+  try { await navigator.clipboard.writeText(JSON.stringify({ type:'ublur-set', id:activeId, values:setClip }, null, 2)); } catch (_) {}
+  flash('btnCopySet', 'Copied!');
+};
+document.getElementById('btnPasteSet').onclick = async () => {
+  let vals = setClip;
+  try {
+    const txt = await navigator.clipboard.readText();
+    if (txt && txt.trim().startsWith('{')) {
+      const parsed = JSON.parse(txt);
+      vals = parsed.values || parsed;
+    }
+  } catch (_) {}
+  if (!vals) { flash('btnPasteSet', 'Empty'); return; }
+  state[activeId] = { ...state[activeId], ...vals };
+  buildTweaks(); render();
+  flash('btnPasteSet', 'Pasted!');
+};
+document.getElementById('btnExportSet').onclick = () => {
+  const blob = new Blob([JSON.stringify({ version:1, type:'ublur-set', id:activeId, values:state[activeId] }, null, 2)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${activeId}-preset.json`; a.click();
+};
+document.getElementById('btnImportSet').onclick = () => document.getElementById('fileInSet').click();
+document.getElementById('fileInSet').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const data = JSON.parse(await f.text());
+  const vals = data.values || (data.sets ? data.sets[activeId] || Object.values(data.sets)[0] : data);
+  if (vals) state[activeId] = { ...state[activeId], ...vals };
+  buildTweaks(); render();
+  e.target.value = '';
+};
+document.getElementById('btnExport').onclick = () => {
+  const blob = new Blob([JSON.stringify({ version: 1, type:'ublur-all', sets: state }, null, 2)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ublur-all-sets.json'; a.click();
+};
+document.getElementById('btnImport').onclick = () => document.getElementById('fileIn').click();
+document.getElementById('fileIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const data = JSON.parse(await f.text());
+  if (data.sets) Object.assign(state, data.sets);
+  buildTweaks(); render();
+  e.target.value = '';
+};
+
+canvas.onpointerdown = e => {
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) * (W / r.width), y = (e.clientY - r.top) * (H / r.height);
+  dragging = true; dragOff = { x: cardPos.x - x, y: cardPos.y - y };
+};
+window.onpointermove = e => {
+  if (!dragging) return;
+  const r = canvas.getBoundingClientRect();
+  cardPos.x = (e.clientX - r.left) * (W / r.width) + dragOff.x;
+  cardPos.y = (e.clientY - r.top) * (H / r.height) + dragOff.y;
+  render();
+};
+window.onpointerup = () => dragging = false;
+
+uploadBackdrop(); buildSetList(); buildTweaks(); render();
+</script>
+</body>
+</html>

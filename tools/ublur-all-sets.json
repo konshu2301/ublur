@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "type": "ublur-all",
+  "sets": {
+    "qs_media": {
+      "frost": 4, "tintColor": "#ffffff", "tintAlpha": 0.04,
+      "depthRatio": 0.42, "maxDepth": 42, "slopePow": 4.1, "slopeGain": 1.02,
+      "thick": 140, "iorCenter": 1.63, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.21, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.22, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.46, "whiteRimWidth": 1, "whiteRimSpread": 0.73,
+      "blackRim": 0.16, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 35, "smooth": 0.6
+    },
+    "qs_slider": {
+      "frost": 4, "tintColor": "#ffffff", "tintAlpha": 0.04,
+      "depthRatio": 0.42, "maxDepth": 42, "slopePow": 4.1, "slopeGain": 1.02,
+      "thick": 140, "iorCenter": 1.63, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.21, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.22, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.46, "whiteRimWidth": 1, "whiteRimSpread": 0.73,
+      "blackRim": 0.16, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 35, "smooth": 0.6
+    },
+    "qs_toggle": {
+      "frost": 4, "tintColor": "#ffffff", "tintAlpha": 0.04,
+      "depthRatio": 1, "maxDepth": 42, "slopePow": 4.1, "slopeGain": 1.04,
+      "thick": 140, "iorCenter": 1.63, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.26, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.21, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.33, "whiteRimWidth": 1, "whiteRimSpread": 0.6,
+      "blackRim": 0.14, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 35, "smooth": 0.6
+    },
+    "qs_sys": {
+      "frost": 4, "tintColor": "#ffffff", "tintAlpha": 0,
+      "depthRatio": 0.72, "maxDepth": 42, "slopePow": 1.8, "slopeGain": 0.38,
+      "thick": 182, "iorCenter": 1.53, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.33, "whiteRimWidth": 1, "whiteRimSpread": 0.6,
+      "blackRim": 0.14, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 35, "smooth": 0.6
+    },
+    "qs_card": {
+      "frost": 4, "tintColor": "#ffffff", "tintAlpha": 0.04,
+      "depthRatio": 1, "maxDepth": 42, "slopePow": 4.1, "slopeGain": 1.04,
+      "thick": 140, "iorCenter": 1.63, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.26, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.21, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.33, "whiteRimWidth": 1, "whiteRimSpread": 0.6,
+      "blackRim": 0.14, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 20, "smooth": 0.6
+    },
+    "dock": {
+      "frost": 24, "tintColor": "#595959", "tintAlpha": 0.28,
+      "depthRatio": 0.92, "maxDepth": 138, "slopePow": 2.2, "slopeGain": 0.74,
+      "thick": 0, "iorCenter": 1.8, "iorSpread": 0.258, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.18, "uX": 0, "uY": 40, "uBlur": 35, "uSpread": -35,
+      "lMode": "white", "lAlpha": 0.03, "lX": 0, "lY": -40, "lBlur": 15, "lSpread": -36,
+      "whiteRim": 0.14, "whiteRimWidth": 1.45, "whiteRimSpread": 1,
+      "blackRim": 0.14, "blackRimWidth": 0.85, "blackRimSpread": 0.7,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 27, "smooth": 1
+    },
+    "window": {
+      "frost": 19, "tintColor": "#222226", "tintAlpha": 0.51,
+      "depthRatio": 1, "maxDepth": 65, "slopePow": 5, "slopeGain": 2,
+      "thick": 140, "iorCenter": 1.43, "iorSpread": 0, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.26, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.21, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.33, "whiteRimWidth": 1, "whiteRimSpread": 0.6,
+      "blackRim": 0.14, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 32, "smooth": 0.6
+    },
+    "menu": {
+      "frost": 13.5, "tintColor": "#000000", "tintAlpha": 0.26,
+      "depthRatio": 1, "maxDepth": 42, "slopePow": 4.1, "slopeGain": 1.04,
+      "thick": 140, "iorCenter": 1.63, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.26, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.21, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.33, "whiteRimWidth": 1, "whiteRimSpread": 0.6,
+      "blackRim": 0.14, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 27, "smooth": 1
+    },
+    "modal": {
+      "frost": 10, "tintColor": "#ffffff", "tintAlpha": 0,
+      "depthRatio": 0.42, "maxDepth": 42, "slopePow": 2.8, "slopeGain": 0.9,
+      "thick": 140, "iorCenter": 1.4, "iorSpread": 0.109, "lightAngle": -53,
+      "uMode": "white", "uAlpha": 0.35, "uX": 0, "uY": 40, "uBlur": 30, "uSpread": -40,
+      "lMode": "white", "lAlpha": 0.25, "lX": 0, "lY": -40, "lBlur": 20, "lSpread": -40,
+      "whiteRim": 0.72, "whiteRimWidth": 1.15, "whiteRimSpread": 0.65,
+      "blackRim": 0.28, "blackRimWidth": 0.85, "blackRimSpread": 0.7,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 24, "smooth": 0.6
+    },
+    "folder": {
+      "frost": 13.5, "tintColor": "#000000", "tintAlpha": 0.18,
+      "depthRatio": 1, "maxDepth": 42, "slopePow": 4.1, "slopeGain": 1.04,
+      "thick": 140, "iorCenter": 1.63, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.26, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.21, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.33, "whiteRimWidth": 1, "whiteRimSpread": 0.6,
+      "blackRim": 0.14, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 35, "smooth": 0.6
+    },
+    "switcher": {
+      "frost": 13.5, "tintColor": "#050505", "tintAlpha": 0.15,
+      "depthRatio": 1, "maxDepth": 42, "slopePow": 4.1, "slopeGain": 1.04,
+      "thick": 140, "iorCenter": 1.63, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.26, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.21, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.33, "whiteRimWidth": 1, "whiteRimSpread": 0.6,
+      "blackRim": 0.14, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 35, "smooth": 0.6
+    },
+    "notif": {
+      "frost": 9, "tintColor": "#000000", "tintAlpha": 0.26,
+      "depthRatio": 1, "maxDepth": 42, "slopePow": 4.1, "slopeGain": 1.04,
+      "thick": 140, "iorCenter": 1.63, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.26, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.21, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.33, "whiteRimWidth": 1, "whiteRimSpread": 0.6,
+      "blackRim": 0.14, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 27, "smooth": 1
+    },
+    "osd": {
+      "frost": 4.5, "tintColor": "#000000", "tintAlpha": 0.52,
+      "depthRatio": 0.36, "maxDepth": 55, "slopePow": 3.85, "slopeGain": 0.8,
+      "thick": 240, "iorCenter": 1.32, "iorSpread": 0.109, "lightAngle": -53,
+      "uMode": "white", "uAlpha": 0, "uX": 0, "uY": 40, "uBlur": 30, "uSpread": -40,
+      "lMode": "white", "lAlpha": 0, "lX": 0, "lY": -40, "lBlur": 20, "lSpread": -40,
+      "whiteRim": 0, "whiteRimWidth": 1.15, "whiteRimSpread": 0.65,
+      "blackRim": 0, "blackRimWidth": 0.85, "blackRimSpread": 0.7,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 40, "smooth": 0.95
+    },
+    "cal_events": {
+      "frost": 9, "tintColor": "#000000", "tintAlpha": 0.26,
+      "depthRatio": 1, "maxDepth": 42, "slopePow": 4.1, "slopeGain": 1.04,
+      "thick": 140, "iorCenter": 1.63, "iorSpread": 0.3, "lightAngle": -53,
+      "uMode": "black", "uAlpha": 0.26, "uX": -7, "uY": 42, "uBlur": 70, "uSpread": -41,
+      "lMode": "white", "lAlpha": 0.21, "lX": 2, "lY": -40, "lBlur": 42, "lSpread": -43,
+      "whiteRim": 0.33, "whiteRimWidth": 1, "whiteRimSpread": 0.6,
+      "blackRim": 0.14, "blackRimWidth": 1.15, "blackRimSpread": 1.1,
+      "prismTint": 0.12, "shadowY": 5, "shadowBlur": 33, "shadowSpread": -16, "shadowAlpha": 0.07,
+      "r": 27, "smooth": 1
+    }
+  }
+}

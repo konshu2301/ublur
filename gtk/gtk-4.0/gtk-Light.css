@@ -196,8 +196,8 @@ spinbutton.vertical > button, spinbutton.vertical > text, .linked.vertical > but
 }
 
 spinbutton.vertical > button:first-child, spinbutton.vertical > text:first-child, .linked.vertical > button:first-child, .linked.vertical > entry:first-child {
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
+  border-top-left-radius: 36px;
+  border-top-right-radius: 36px;
 }
 
 spinbutton.vertical > button:last-child, spinbutton.vertical > text:last-child, .linked.vertical > button:last-child, .linked.vertical > entry:last-child {
@@ -2026,8 +2026,8 @@ combobox .linked:not(.vertical) > entry + button.combo:active arrow, .linked:not
 }
 
 .linked.vertical > dropdown:first-child > box > button.combo, .linked.vertical > combobox:first-child > box > button.combo {
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
+  border-top-left-radius: 36px;
+  border-top-right-radius: 36px;
 }
 
 .linked.vertical > dropdown:last-child > box > button.combo, .linked.vertical > combobox:last-child > box > button.combo {
@@ -4767,8 +4767,8 @@ list.content:not(.conversation-listbox) > row {
 
 list.boxed-list-separate > row:first-child, listview.content:not(.conversation-listbox) > row:first-child,
 list.content:not(.conversation-listbox) > row:first-child {
-  border-top-left-radius: 13px;
-  border-top-right-radius: 13px;
+  border-top-left-radius: 36px;
+  border-top-right-radius: 36px;
 }
 
 list.boxed-list-separate > row:last-child, listview.content:not(.conversation-listbox) > row:last-child,
@@ -5322,8 +5322,8 @@ list.boxed-list > row.expander {
 }
 
 list.boxed-list > row:first-child, list.boxed-list > row:first-child.expander row.header {
-  border-top-left-radius: 12px;
-  border-top-right-radius: 12px;
+  border-top-left-radius: 36px;
+  border-top-right-radius: 36px;
 }
 
 list.boxed-list > row:last-child, list.boxed-list > row:last-child.expander:not(:checked), list.boxed-list > row:last-child.expander:not(:checked) row.header, list.boxed-list > row:last-child.expander:checked list.nested, list.boxed-list > row:last-child.expander:checked list.nested > row:last-child {
@@ -5373,8 +5373,8 @@ list.boxed-list-separate > row.entry:not(:selected).activatable.focused:hover, l
 }
 
 list.boxed-list-separate > row.expander row.header {
-  border-top-left-radius: 12px;
-  border-top-right-radius: 12px;
+  border-top-left-radius: 36px;
+  border-top-right-radius: 36px;
 }
 
 list.boxed-list-separate > row.expander:not(:checked) row.header, list.boxed-list-separate > row.expander.expander:checked list.nested, list.boxed-list-separate > row.expander.expander:checked list.nested > row:last-child {
@@ -5961,8 +5961,8 @@ colorswatch.top {
 }
 
 colorswatch.top overlay {
-  border-top-left-radius: 2px;
-  border-top-right-radius: 2px;
+  border-top-left-radius: 36px;
+  border-top-right-radius: 36px;
 }
 
 colorswatch.bottom {
@@ -9264,10 +9264,10 @@ checkbutton > check { border-radius: 6px; }
 
 
 /* corner rim fix: match squircle corner radius and clip sharp headerbar corners */
-window.csd:not(.maximized):not(.fullscreen):not(.tiled) { border-radius: 33px; outline: none; box-shadow: 0 3px 6px rgba(0,0,0,0.15), 0 7px 24px rgba(0,0,0,0.12), 0 12px 32px rgba(0,0,0,0.08); }
+window.csd:not(.maximized):not(.fullscreen):not(.tiled) { border-radius: 36px; outline: none; box-shadow: 0 3px 6px rgba(0,0,0,0.15), 0 7px 24px rgba(0,0,0,0.12), 0 12px 32px rgba(0,0,0,0.08); }
 window.csd:not(.maximized):not(.fullscreen):not(.tiled) > .titlebar,
 window.csd:not(.maximized):not(.fullscreen):not(.tiled) headerbar,
-window.csd:not(.maximized):not(.fullscreen):not(.tiled) .top-bar { border-top-left-radius: 33px; border-top-right-radius: 33px; }
+window.csd:not(.maximized):not(.fullscreen):not(.tiled) .top-bar { border-top-left-radius: 36px; border-top-right-radius: 36px; }
 
 
 /* glass switch knob while pressed, like the slider */

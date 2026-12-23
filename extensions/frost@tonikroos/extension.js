@@ -38,22 +38,43 @@ try {
 
 const APPS = /^(org\.gnome\.|net\.nokyan\.Resources|com\.tonikroos\.devswitch|thunar)/i;
 const RADIUS = 6;
-const BRIGHTNESS = 0.8;
-const CORNER_RADIUS = 29;
-const CORNER_SMOOTHING = 0.6;
+const BRIGHTNESS = 0.80;
+const CORNER_RADIUS = 32;
+const CORNER_SMOOTHING = 0.60;
 
 const DOCK_RADIUS = 6;
 const DOCK_BRIGHTNESS = 0.80;
-const DOCK_CORNER_RADIUS = 32;
+const DOCK_CORNER_RADIUS = 27;
 
 const QS_RADIUS = 7;
 const QS_BRIGHTNESS = 0.78;
-const QS_SLIDER_RADIUS = 27;   // 0.37 * 72 (row height)
+const QS_SLIDER_RADIUS = 35;   // 0.37 * 72 (row height)
+const QS_SLIDER_SMOOTH = 0.60;
+const QS_SLIDER_BLUR = 4;
+const QS_SLIDER_BRIGHT = 0.78;
 const QS_MEDIA_RADIUS = 35;    // 0.22 * 160 (2u + gap)
-const QS_CARD_RADIUS = 22;
+const QS_MEDIA_SMOOTH = 0.60;
+const QS_MEDIA_BLUR = 4;
+const QS_MEDIA_BRIGHT = 0.78;
+const QS_TOGGLE_RADIUS = 35;
+const QS_TOGGLE_SMOOTH = 0.60;
+const QS_TOGGLE_BLUR = 4;
+const QS_TOGGLE_BRIGHT = 0.78;
+const QS_SYS_RADIUS = 35;
+const QS_SYS_SMOOTH = 0.60;
+const QS_SYS_BLUR = 4;
+const QS_SYS_BRIGHT = 0.78;
+const QS_CARD_RADIUS = 20;
+const QS_CARD_SMOOTH = 0.60;
+const QS_CARD_BLUR = 4;
+const QS_CARD_BRIGHT = 0.78;
 const MENU_RADIUS = 10;
-const MENU_BRIGHTNESS = 0.8;
-const MENU_CORNER_RADIUS = 24;
+const MENU_BRIGHTNESS = 0.80;
+const MENU_CORNER_RADIUS = 27;
+const FOLDER_RADIUS = 35;
+const SWITCHER_RADIUS = 35;
+const NOTIF_RADIUS = 27;
+const OSD_RADIUS = 40;
 
 const TYPES = [Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG];
 
@@ -113,7 +134,7 @@ export default class FrostExtension extends Extension {
             const card = dialog?._viewBox;
             if (!card || this._folderBlurs.has(card))
                 return;
-            const effect = makeBlur(10, 0.8, 64);
+            const effect = makeBlur(10, 0.8, FOLDER_RADIUS);
             card.add_effect(effect);
             this._folderBlurs.set(card, effect);
             card.connect('destroy', () => this._folderBlurs?.delete(card));
@@ -146,18 +167,18 @@ export default class FrostExtension extends Extension {
             original => function (...args) {
                 const ok = original.apply(this, args);
                 if (ok)
-                    blurCard(this._switcherList, MENU_RADIUS, MENU_BRIGHTNESS, 26);
+                    blurCard(this._switcherList, MENU_RADIUS, MENU_BRIGHTNESS, SWITCHER_RADIUS);
                 return ok;
             });
         // Notification banners
         this._injections.overrideMethod(MessageTray.MessageTray.prototype, '_showNotification',
             original => function (...args) {
                 const res = original.apply(this, args);
-                blurCard(this._banner, MENU_RADIUS, MENU_BRIGHTNESS, 22);
+                blurCard(this._banner, MENU_RADIUS, MENU_BRIGHTNESS, NOTIF_RADIUS);
                 return res;
             });
         // OSD windows (volume, brightness, caps-lock, mic)
-        Main.osdWindowManager?._osdWindows?.forEach(w => blurCard(w._hbox, MENU_RADIUS, MENU_BRIGHTNESS, 28));
+        Main.osdWindowManager?._osdWindows?.forEach(w => blurCard(w._hbox, MENU_RADIUS, MENU_BRIGHTNESS, OSD_RADIUS));
         // pill thumb on Shell sliders, like the GTK ones
         this._injections.overrideMethod(ShellSlider.Slider.prototype, 'vfunc_repaint',
             original => function () {
@@ -355,7 +376,7 @@ export default class FrostExtension extends Extension {
         this._connect(source, 'player-removed', update);
         grid.add_child(holder);
         grid.add_child(spacer);
-        this._blurActor(card, QS_RADIUS, QS_BRIGHTNESS, QS_MEDIA_RADIUS, CORNER_SMOOTHING);
+        this._blurActor(card, QS_MEDIA_BLUR, QS_MEDIA_BRIGHT, QS_MEDIA_RADIUS, QS_MEDIA_SMOOTH);
         update();
     }
 
@@ -484,18 +505,18 @@ export default class FrostExtension extends Extension {
             const blurSystemChild = child => {
                 if (child?.has_style_class_name?.('power-item') ||
                     child?.has_style_class_name?.('icon-button'))
-                    this._blurActor(child, QS_RADIUS, QS_BRIGHTNESS, 9999, 0);
+                    this._blurActor(child, QS_SYS_BLUR, QS_SYS_BRIGHT, QS_SYS_RADIUS, QS_SYS_SMOOTH);
             };
             box.get_children().forEach(blurSystemChild);
             this._connect(box, 'child-added', (_b, child) => blurSystemChild(child));
         } else if (item.has_style_class_name?.('quick-slider')) {
-            this._blurActor(item, QS_RADIUS, QS_BRIGHTNESS, QS_SLIDER_RADIUS, CORNER_SMOOTHING);
+            this._blurActor(item, QS_SLIDER_BLUR, QS_SLIDER_BRIGHT, QS_SLIDER_RADIUS, QS_SLIDER_SMOOTH);
         } else if (item.has_style_class_name?.('quick-toggle') ||
                    item.has_style_class_name?.('quick-toggle-has-menu') ||
                    item.has_style_class_name?.('background-apps-quick-toggle')) {
-            this._blurActor(item, QS_RADIUS, QS_BRIGHTNESS, 9999, 0);
+            this._blurActor(item, QS_TOGGLE_BLUR, QS_TOGGLE_BRIGHT, QS_TOGGLE_RADIUS, QS_TOGGLE_SMOOTH);
         } else if (item instanceof St.Widget) {
-            this._blurActor(item, QS_RADIUS, QS_BRIGHTNESS, QS_CARD_RADIUS, CORNER_SMOOTHING);
+            this._blurActor(item, QS_CARD_BLUR, QS_CARD_BRIGHT, QS_CARD_RADIUS, QS_CARD_SMOOTH);
         }
 
         if (item.menu?.box)

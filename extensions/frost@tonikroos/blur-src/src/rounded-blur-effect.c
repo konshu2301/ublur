@@ -58,7 +58,7 @@ static const gchar *mask_glsl_declarations =
 "  float c1 = curve.x;                                                     \n"
 "  float c2 = curve.y;                                                     \n"
 "  float t = clamp((p - v) / max(p - x0, 0.0001), 0.0, 1.0);               \n"
-"  for (int i = 0; i < 6; i++)                                             \n"
+"  for (int i = 0; i < 3; i++)                                             \n"
 "    {                                                                     \n"
 "      float mt = 1.0 - t;                                                 \n"
 "      float bx = mt*mt*mt*p + 3.0*mt*mt*t*c1 + 3.0*mt*t*t*c2 + t*t*t*x0;  \n"
@@ -90,11 +90,23 @@ static const gchar *mask_glsl_declarations =
 "  return min(a, b) - h * h * k * 0.25;                                    \n"
 "}                                                                         \n"
 "                                                                          \n"
-"float fb_sd_no_crease(vec2 pos, vec2 size, float k)                       \n"
+"vec2 fb_grad_no_crease(vec2 pos, vec2 size, float k)                      \n"
 "{                                                                         \n"
-"  float dx = fb_smin2(pos.x, size.x - pos.x, k);                          \n"
-"  float dy = fb_smin2(pos.y, size.y - pos.y, k);                          \n"
-"  return -fb_smin2(dx, dy, k);                                            \n"
+"  float invK = 0.5 / max(k, 0.001);                                       \n"
+"  float ax = pos.x, bx = size.x - pos.x;                                  \n"
+"  float ay = pos.y, by = size.y - pos.y;                                  \n"
+"  float dx = fb_smin2(ax, bx, k);                                         \n"
+"  float dy = fb_smin2(ay, by, k);                                         \n"
+"  float wx = clamp(0.5 + (bx - ax) * invK, 0.0, 1.0);                     \n"
+"  float wy = clamp(0.5 + (by - ay) * invK, 0.0, 1.0);                     \n"
+"  float wxy = clamp(0.5 + (dy - dx) * invK, 0.0, 1.0);                    \n"
+"  return vec2(-wxy * (2.0 * wx - 1.0), -(1.0 - wxy) * (2.0 * wy - 1.0));  \n"
+"}                                                                         \n"
+"                                                                          \n"
+"float fb_sd_round_rect(vec2 p, vec2 b, float r)                           \n"
+"{                                                                         \n"
+"  vec2 q = abs(p) - b + r;                                                \n"
+"  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;               \n"
 "}                                                                         \n";
 
 static const gchar *mask_glsl =
@@ -105,14 +117,16 @@ static const gchar *mask_glsl =
 "  float m = 1.0 - smoothstep(-0.7, 0.7, dist);                            \n"
 "  if (u_glass > 0.001 && m > 0.001)                                       \n"
 "    {                                                                     \n"
-"      /* Liquid Glass v3 (optimized): flat-interior 1-tap fast path,      \n"
-"       * bevel-only 7-tap Cauchy dispersion, zero dead fresnel math. */   \n"
+"      /* Liquid Glass v4 (Figma inner shadows + tint + dual rim). */       \n"
 "      float halfMin = min(size.x, size.y) * 0.5;                          \n"
-"      float depth = clamp(halfMin * 0.68, 2.0, min(halfMin, 180.0));      \n"
+"      float depth = clamp(halfMin * 0.42, 2.0, min(halfMin, 42.0));       \n"
 "      bool hasRaw = (u_has_raw > 0.5);                                    \n"
 "      bool fullGlass = (u_glass >= 0.999 && hasRaw);                      \n"
 "      vec2 ruv = uv * u_raw_uv.xy + u_raw_uv.zw;                          \n"
 "      float a = cogl_color_out.a;                                         \n"
+"      vec2 halfS = size * 0.5;                                            \n"
+"      vec2 lp = pos - halfS;                                              \n"
+"      float rEff = min(u_geom.x, halfMin);                                \n"
 "      vec3 col;                                                           \n"
 "      if (-dist >= depth)                                                 \n"
 "        {                                                                 \n"
@@ -127,37 +141,30 @@ static const gchar *mask_glsl =
 "            }                                                             \n"
 "          else                                                            \n"
 "            col = texture2D(cogl_sampler0, clamp(uv, 0.001, 0.999)).rgb;  \n"
-"          float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));            \n"
-"          col = max(vec3(0.0), mix(vec3(luma), col, 1.02));               \n"
-"          cogl_color_out.rgb = clamp(col, 0.0, a) * m;                    \n"
-"          cogl_color_out.a   = a * m;                                     \n"
+"          col = mix(col, vec3(1.000, 1.000, 1.000) * a, 0.04 * u_glass);        \n"
 "        }                                                                 \n"
 "      else                                                                \n"
 "        {                                                                 \n"
 "          float u = clamp(-dist / depth, 0.0, 1.0);                       \n"
-"          float rInv = pow(1.0 - u, 2.60);                                \n"
+"          float rInv = pow(1.0 - u, 4.10);                                \n"
 "          float k = max(depth * 1.50, 4.0);                               \n"
-"          vec2 grad = vec2(                                               \n"
-"            fb_sd_no_crease(pos + vec2(1.0, 0.0), size, k) -              \n"
-"            fb_sd_no_crease(pos - vec2(1.0, 0.0), size, k),               \n"
-"            fb_sd_no_crease(pos + vec2(0.0, 1.0), size, k) -              \n"
-"            fb_sd_no_crease(pos - vec2(0.0, 1.0), size, k));              \n"
+"          vec2 grad = fb_grad_no_crease(pos, size, k);                      \n"
 "          float glen = length(grad);                                      \n"
 "          vec2 n2 = (glen > 0.0001) ? (grad / glen) : vec2(0.0, -1.0);    \n"
 "          float nz = sqrt(max(1.0 - rInv * rInv * 0.88, 0.06));           \n"
-"          vec3 N = normalize(vec3(n2 * rInv * 0.90, nz));                 \n"
+"          vec3 N = normalize(vec3(n2 * rInv * 1.02, nz));                 \n"
 "          vec3 I = vec3(0.0, 0.0, -1.0);                                  \n"
 "          vec2 scale = (140.0 * u_glass) / size * u_raw_uv.xy;            \n"
 "          if (hasRaw)                                                     \n"
 "            {                                                             \n"
-"              /* Concave (+refract) across dome, IOR=1.400, Δ=0.109. */   \n"
-"              vec2 off0 = refract(I, N, 1.0 / 1.3455).xy * scale;         \n"
-"              vec2 off1 = refract(I, N, 1.0 / 1.3637).xy * scale;         \n"
-"              vec2 off2 = refract(I, N, 1.0 / 1.3818).xy * scale;         \n"
-"              vec2 off3 = refract(I, N, 1.0 / 1.4000).xy * scale;         \n"
-"              vec2 off4 = refract(I, N, 1.0 / 1.4182).xy * scale;         \n"
-"              vec2 off5 = refract(I, N, 1.0 / 1.4363).xy * scale;         \n"
-"              vec2 off6 = refract(I, N, 1.0 / 1.4545).xy * scale;         \n"
+"              /* Concave (+refract) across dome, IOR=1.630, Δ=0.300. */   \n"
+"              vec2 off0 = refract(I, N, 1.0 / 1.4800).xy * scale;         \n"
+"              vec2 off1 = refract(I, N, 1.0 / 1.5300).xy * scale;         \n"
+"              vec2 off2 = refract(I, N, 1.0 / 1.5800).xy * scale;         \n"
+"              vec2 off3 = refract(I, N, 1.0 / 1.6300).xy * scale;         \n"
+"              vec2 off4 = refract(I, N, 1.0 / 1.6800).xy * scale;         \n"
+"              vec2 off5 = refract(I, N, 1.0 / 1.7300).xy * scale;         \n"
+"              vec2 off6 = refract(I, N, 1.0 / 1.7800).xy * scale;         \n"
 "              vec3 r0 = texture2D(cogl_sampler1, clamp(ruv + off0, 0.001, 0.999)).rgb; \n"
 "              vec3 r1 = texture2D(cogl_sampler1, clamp(ruv + off1, 0.001, 0.999)).rgb; \n"
 "              vec3 r2 = texture2D(cogl_sampler1, clamp(ruv + off2, 0.001, 0.999)).rgb; \n"
@@ -179,25 +186,30 @@ static const gchar *mask_glsl =
 "            }                                                             \n"
 "          else                                                            \n"
 "            col = texture2D(cogl_sampler0, clamp(uv, 0.001, 0.999)).rgb;  \n"
-"          float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));            \n"
-"          col = max(vec3(0.0), mix(vec3(luma), col, 1.02));               \n"
-"          vec2 light_dir = vec2(-0.7986, -0.6018);                        \n"
-"          float dl = dot(n2, light_dir);                                  \n"
-"          float dirKey = max(0.0, dl);                                    \n"
-"          float dirBounce = max(0.0, -dl);                                \n"
-"          float key_lobe = pow(dirKey, 2.30);                             \n"
-"          float bounce_lobe = pow(dirBounce, 2.50);                       \n"
-"          float rim = smoothstep(-1.15, -0.10, dist) * (1.0 - smoothstep(-0.10, 0.50, dist)); \n"
-"          float bevelBand = smoothstep(0.0, 0.85, rInv);                  \n"
-"          float bevel_depth = smoothstep(2.0, 18.0, depth);               \n"
-"          float inner_shadow = bevelBand * dirKey * 0.27 * bevel_depth * u_glass; \n"
-"          float inner_bounce = bevelBand * dirBounce * (0.27 * 0.137) * bevel_depth * u_glass; \n"
-"          float spec = rim * (0.03 + 0.44 * key_lobe + 0.08 * bounce_lobe) * u_glass * a; \n"
+"          col = mix(col, vec3(1.000, 1.000, 1.000) * a, 0.04 * u_glass);        \n"
+"          /* Crisp white inner rim with descending edge gradient. */      \n"
+"          float wRim = (1.0 - smoothstep(0.0, 1.00, abs(dist + 0.50))) * 0.46 * u_glass; \n"
+"          float wT = clamp(1.0 - (1.0 - abs(n2.y)) / 0.730, 0.0, 1.0);     \n"
+"          float wArc = wT * wT;                                           \n"
+"          float wBias = wArc * (0.85 + 0.15 * max(0.0, -n2.y));           \n"
 "          vec3 neutral_spec = vec3(1.0 + 0.12 * n2.x, 1.0, 1.0 - 0.12 * n2.x); \n"
-"          col = col * (1.0 - inner_shadow) + vec3(inner_bounce);          \n"
-"          cogl_color_out.rgb = clamp((col + neutral_spec * spec), 0.0, a) * m; \n"
-"          cogl_color_out.a   = a * m;                                     \n"
+"          col += neutral_spec * (wRim * wBias * a);                       \n"
 "        }                                                                 \n"
+"      /* Figma-exact inner shadows across full card (zero seam cut). */   \n"
+"      float sdU = fb_sd_round_rect(lp - vec2(-7.0, 42.0), halfS - vec2(-41.0), max(0.0, rEff + 41.0)); \n"
+"      float mU = smoothstep(-35.0, 35.0, sdU) * 0.21 * u_glass;           \n"
+"      col = mix(col, vec3(0.0), mU);                                      \n"
+"      float sdL = fb_sd_round_rect(lp - vec2(2.0, -40.0), halfS - vec2(-43.0), max(0.0, rEff + 43.0)); \n"
+"      float mL = smoothstep(-21.0, 21.0, sdL) * 0.22 * u_glass;           \n"
+"      col = mix(col, vec3(1.0) * a, mL);                                  \n"
+"      /* Black outer perimeter hairline rim. */                           \n"
+"      float bDist = abs(dist - 1.15 * 0.25);                              \n"
+"      float bCore = 1.0 - smoothstep(0.0, 1.15, bDist);                   \n"
+"      float bEdge = 1.0 - smoothstep(0.0, 2.25, bDist);                   \n"
+"      float bRim = mix(bCore, bEdge, 0.55) * 0.16 * u_glass;              \n"
+"      col *= (1.0 - clamp(bRim, 0.0, 1.0));                               \n"
+"      cogl_color_out.rgb = clamp(col, 0.0, a) * m;                        \n"
+"      cogl_color_out.a   = a * m;                                         \n"
 "    }                                                                     \n"
 "  else                                                                    \n"
 "    {                                                                     \n"
@@ -208,7 +220,8 @@ static const gchar *mask_glsl =
 #define MIN_DOWNSCALE_SIZE 256.f
 #define MAX_RADIUS 12.f
 #define FB_BG_PAD 24.f
-#define FB_FROST_RADIUS 6.f
+#define FB_FROST_RADIUS 4.00f
+#define FB_RAW_DOWNSCALE 1.f
 
 typedef enum
 {
@@ -242,6 +255,8 @@ struct _FbBlurEffect
   unsigned int raw_bg_h;
   float raw_px0;
   float raw_py0;
+  float raw_span_w;
+  float raw_span_h;
   float raw_uv[4];
   FramebufferData brightness_fb;
   int brightness_uniform;
@@ -623,15 +638,19 @@ update_raw_bg_fbo (FbBlurEffect        *self,
   float py0 = floorf (CLAMP (ay0 - FB_BG_PAD, 0.f, src_h));
   float px1 = ceilf  (CLAMP (ax0 + aw + FB_BG_PAD, 0.f, src_w));
   float py1 = ceilf  (CLAMP (ay0 + ah + FB_BG_PAD, 0.f, src_h));
-  unsigned int pw = (unsigned int) MAX (1.f, px1 - px0);
-  unsigned int ph = (unsigned int) MAX (1.f, py1 - py0);
+  unsigned int pw = (unsigned int) MAX (1.f, ceilf ((px1 - px0) / FB_RAW_DOWNSCALE));
+  unsigned int ph = (unsigned int) MAX (1.f, ceilf ((py1 - py0) / FB_RAW_DOWNSCALE));
+  float span_w = MAX (1.f, px1 - px0);
+  float span_h = MAX (1.f, py1 - py0);
 
   self->raw_px0 = px0;
   self->raw_py0 = py0;
-  self->raw_uv[0] = aw / (float) pw;
-  self->raw_uv[1] = ah / (float) ph;
-  self->raw_uv[2] = (ax0 - px0) / (float) pw;
-  self->raw_uv[3] = (ay0 - py0) / (float) ph;
+  self->raw_span_w = span_w;
+  self->raw_span_h = span_h;
+  self->raw_uv[0] = aw / span_w;
+  self->raw_uv[1] = ah / span_h;
+  self->raw_uv[2] = (ax0 - px0) / span_w;
+  self->raw_uv[3] = (ay0 - py0) / span_h;
 
   if (self->raw_bg_w == pw &&
       self->raw_bg_h == ph &&
@@ -924,8 +943,8 @@ paint_background (FbBlurEffect      *self,
                                             self->raw_px0,
                                             self->raw_py0,
                                             0, 0,
-                                            (float) self->raw_bg_w,
-                                            (float) self->raw_bg_h);
+                                            self->raw_span_w,
+                                            self->raw_span_h);
     }
 }
 
@@ -1198,8 +1217,8 @@ fb_blur_effect_paint_node (ClutterEffect           *effect,
 
               raw_blur = clutter_blur_node_new ((float) self->raw_bg_w,
                                                 (float) self->raw_bg_h,
-                                                FB_FROST_RADIUS);
-              clutter_paint_node_set_static_name (raw_blur, "FbBlurEffect (raw_frost4)");
+                                                FB_FROST_RADIUS / FB_RAW_DOWNSCALE);
+              clutter_paint_node_set_static_name (raw_blur, "FbBlurEffect (raw_frost6_half)");
               clutter_paint_node_add_child (raw_node, raw_blur);
               clutter_paint_node_add_rectangle (raw_blur,
                                                 &(ClutterActorBox) {
@@ -1215,8 +1234,8 @@ fb_blur_effect_paint_node (ClutterEffect           *effect,
                                                     self->raw_px0,
                                                     self->raw_py0,
                                                     0, 0,
-                                                    (float) self->raw_bg_w,
-                                                    (float) self->raw_bg_h);
+                                                    self->raw_span_w,
+                                                    self->raw_span_h);
 
               /* 2. Draw Liquid Glass shader directly to parent framebuffer */
               cogl_color_init_from_4f (&color,
