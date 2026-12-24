@@ -8,30 +8,32 @@
   :root {
     --canvas: #1e1e1e;
     --panel: #2c2c2c;
+    --floating: rgba(44, 44, 44, 0.88);
     --panel-2: #383838;
-    --hover: #3c3c3c;
-    --line: #3e3e3e;
+    --hover: rgba(255, 255, 255, 0.06);
+    --line: #3f3f3f;
+    --line-strong: #525252;
     --line-soft: #353535;
-    --text: #f5f5f5;
-    --text-2: #b3b3b3;
+    --text: #f0f0f0;
+    --text-2: #a0a0a0;
     --muted: #8c8c8c;
     --acc: #0c8ce9;
     --acc-hover: #0d99ff;
     --input: #383838;
-    --shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --shadow: 0 16px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.07);
   }
   * { box-sizing: border-box; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   html, body { height: 100%; margin: 0; background: var(--canvas); color: var(--text); overflow: hidden; }
-  body { display: grid; grid-template-columns: 1fr 278px; }
+  body { display: grid; grid-template-columns: 1fr 272px; gap: 8px; padding: 8px; }
 
   main { position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--canvas); }
   .stage-wrap {
     flex: 1; position: relative; overflow: hidden;
-    display: grid; place-items: center; background: var(--canvas);
+    background: var(--canvas);
   }
-  canvas { display: block; max-width: 100%; max-height: 100%; cursor: default; box-shadow: 0 8px 40px rgba(0,0,0,0.45); }
+  canvas { display: block; width: 100%; height: 100%; cursor: default; }
 
-  /* Figma-style Selection Overlay */
+  /* uBlur-style Selection Overlay */
   .sel-box {
     position: absolute; pointer-events: none;
     border: 1.5px solid var(--acc); box-sizing: border-box; z-index: 5;
@@ -43,7 +45,26 @@
     border-radius: 1.5px; pointer-events: auto;
     transform: translate(-50%, -50%);
     box-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    z-index: 3;
   }
+  .sel-edge {
+    position: absolute; pointer-events: auto; z-index: 1; background: transparent;
+  }
+  .sel-edge[data-h="n"], .sel-edge[data-h="s"] { left: 6px; right: 6px; height: 10px; cursor: ns-resize; }
+  .sel-edge[data-h="n"] { top: -5px; }
+  .sel-edge[data-h="s"] { bottom: -5px; }
+  .sel-edge[data-h="e"], .sel-edge[data-h="w"] { top: 6px; bottom: 6px; width: 10px; cursor: ew-resize; }
+  .sel-edge[data-h="e"] { right: -5px; }
+  .sel-edge[data-h="w"] { left: -5px; }
+  .sel-rot {
+    position: absolute; width: 18px; height: 18px; pointer-events: auto; z-index: 2;
+    transform: translate(-50%, -50%); background: transparent;
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M14.5 6.5A5.5 5.5 0 1 0 15.5 11' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M14.5 6.5A5.5 5.5 0 1 0 15.5 11' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M12 4.5l3 2-2.2 2.8' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 4.5l3 2-2.2 2.8' fill='none' stroke='%23fff' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 10 10, crosshair;
+  }
+  .sel-rot[data-rot="nw"] { left: -10px; top: -10px; }
+  .sel-rot[data-rot="ne"] { left: calc(100% + 10px); top: -10px; }
+  .sel-rot[data-rot="se"] { left: calc(100% + 10px); top: calc(100% + 10px); }
+  .sel-rot[data-rot="sw"] { left: -10px; top: calc(100% + 10px); }
   .sel-handle[data-h="nw"], .sel-handle[data-h="se"] { cursor: nwse-resize; }
   .sel-handle[data-h="ne"], .sel-handle[data-h="sw"] { cursor: nesw-resize; }
   .sel-handle[data-h="n"],  .sel-handle[data-h="s"]  { cursor: ns-resize; width: 12px; height: 5px; border-radius: 2px; }
@@ -55,6 +76,55 @@
     font-variant-numeric: tabular-nums; pointer-events: none;
     box-shadow: 0 2px 6px rgba(0,0,0,0.35);
   }
+  .marquee-box {
+    position: fixed; display: none; pointer-events: none; z-index: 40;
+    border: 1px solid var(--acc); background: rgba(12,140,233,0.14);
+  }
+  .snap-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 35; overflow: visible; display: none;
+  }
+  .shape-dot {
+    position: absolute; width: 10px; height: 10px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--acc);
+    transform: translate(-50%, -50%); pointer-events: auto;
+    cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+    display: none; z-index: 8;
+  }
+  .shape-dot:hover { transform: translate(-50%, -50%) scale(1.22); }
+  .dot-badge {
+    position: absolute; background: var(--acc); color: #fff;
+    font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px;
+    white-space: nowrap; pointer-events: none; transform: translate(10px, -50%);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4); display: none; z-index: 9;
+  }
+  .grad-overlay {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    overflow: visible; pointer-events: none; display: none; z-index: 6;
+  }
+  .grad-dot {
+    position: absolute; width: 12px; height: 12px; border-radius: 2px;
+    border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.65);
+    transform: translate(-50%, -50%); pointer-events: auto; cursor: grab;
+    display: none; z-index: 7;
+  }
+  .grad-dot.active { border-color: var(--acc); box-shadow: 0 0 0 1px #fff, 0 1px 4px rgba(0,0,0,0.65); }
+  .grad-dot.ell { border-radius: 50%; width: 9px; height: 9px; background: #fff; border: 1px solid rgba(0,0,0,0.35); }
+  .grad-dot:active { cursor: grabbing; }
+  .grad-bar-dot {
+    position: absolute; top: -8px; width: 12px; height: 12px; border-radius: 3px;
+    border: 2px solid #999; box-shadow: 0 1px 3px rgba(0,0,0,0.7);
+    transform: translateX(-50%); cursor: ew-resize;
+  }
+  .grad-bar-dot::after {
+    content: ''; position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%);
+    border-left: 3.5px solid transparent; border-right: 3.5px solid transparent;
+    border-top: 4px solid #999;
+  }
+  .grad-bar-dot.active { border-color: var(--acc); z-index: 2; }
+  .grad-bar-dot.active::after { border-top-color: var(--acc); }
+  .stop-row { display: grid; grid-template-columns: 40px 1fr 42px 18px; gap: 4px; align-items: center; padding: 2px 3px; border-radius: 4px; }
+  .stop-row.active { background: rgba(12,140,233,0.18); }
 
   .canvas-info {
     position: absolute; top: 12px; left: 12px;
@@ -66,24 +136,63 @@
   }
 
   .float-bar {
-    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
     display: flex; align-items: center; gap: 4px; z-index: 10;
-    background: var(--panel); border-radius: 12px; padding: 5px 6px;
+    background: var(--floating); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--line); border-radius: 13px; padding: 5px 6px;
     box-shadow: var(--shadow);
   }
   .tb-btn {
     background: transparent; border: none; color: var(--text-2);
-    height: 30px; padding: 0 10px; border-radius: 7px;
+    height: 32px; padding: 0 9px; border-radius: 8px;
     font-size: 11px; font-weight: 500; cursor: pointer;
     display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
   }
+  .tb-btn svg, .tb-item svg, .align-row svg { width: 15px; height: 15px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .tb-btn.ico-only { width: 32px; padding: 0; justify-content: center; }
   .tb-btn:hover { background: var(--hover); color: var(--text); }
   .tb-btn.active { background: var(--acc); color: #fff; }
-  .tb-sep { width: 1px; height: 18px; background: var(--line); margin: 0 2px; }
+  .tb-sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; }
+  .tb-group { position: relative; display: flex; align-items: center; }
+  .tb-caret {
+    background: transparent; border: none; color: var(--text-2);
+    height: 32px; width: 15px; padding: 0; border-radius: 5px;
+    font-size: 9px; cursor: pointer; display: grid; place-items: center;
+  }
+  .tb-caret:hover { background: var(--hover); color: var(--text); }
+  .tb-menu {
+    position: absolute; bottom: calc(100% + 10px); left: 0; min-width: 192px;
+    background: #1e1e1e; border: 1px solid #3c3c3c; border-radius: 12px;
+    padding: 6px; box-shadow: 0 18px 44px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05); z-index: 40;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .tb-menu.hidden { display: none; }
+  .tb-item {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    background: transparent; border: none; color: #f0f0f0;
+    font-size: 11.5px; font-weight: 500; padding: 6px 8px; border-radius: 6px;
+    cursor: pointer; text-align: left;
+  }
+  .tb-item:hover { background: rgba(255,255,255,0.07); }
+  .tb-item.active { background: #0c8ce9; color: #fff; }
+  .tb-item .sc { margin-left: auto; font-size: 10px; opacity: 0.65; font-family: ui-monospace, monospace; }
+  .tb-item .ck { width: 12px; font-size: 10px; text-align: center; }
+  .draw-svg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 7;
+  }
+  .align-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-bottom: 6px; }
+  .effects-menu {
+    position: relative; background: #252525; border: 1px solid #3f3f3f;
+    border-radius: 10px; padding: 4px; margin-top: 6px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 1px;
+  }
+  .effects-menu.hidden { display: none; }
 
   .glass-popover {
-    position: absolute; right: 16px; bottom: 60px; width: 262px;
-    background: var(--panel); border-radius: 12px;
+    position: absolute; right: 12px; bottom: 58px; width: 262px;
+    background: var(--floating); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--line); border-radius: 13px;
     box-shadow: var(--shadow); z-index: 20;
     display: flex; flex-direction: column; overflow: hidden;
   }
@@ -147,10 +256,11 @@
     background: #fff; border: 2px solid var(--acc);
   }
 
-  /* Right Inspector Panel */
+  /* Right Inspector Panel (uBlur UI3 floating island) */
   aside {
-    background: var(--panel); border-left: 1px solid #1a1a1a;
-    display: flex; flex-direction: column; height: 100vh; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 13px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; height: calc(100vh - 16px); overflow: hidden;
   }
   .insp-tabs {
     display: flex; align-items: center; gap: 4px;
@@ -179,13 +289,20 @@
     display: flex; align-items: center; gap: 6px;
     background: var(--input); border: 1px solid transparent;
     border-radius: 6px; height: 26px; padding: 0 7px;
+    transition: border-color 0.12s, background-color 0.12s;
   }
-  .field:focus-within { border-color: var(--acc); }
+  .field:hover { border-color: var(--line-strong); }
+  .field:focus-within { border-color: var(--acc); background: var(--panel); }
   .field span.k { font-size: 10px; color: var(--muted); user-select: none; min-width: 12px; }
   .field input[type=number], .field input[type=text], .field select {
     width: 100%; background: transparent; border: none; color: var(--text);
     font-size: 11px; outline: none; padding: 0; font-variant-numeric: tabular-nums;
   }
+  input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .field span.k, .fg-row label, .num-mini { cursor: ew-resize; }
+  .field input[type=number]:focus, .num-mini:focus { cursor: text; }
   .field select option { background: var(--panel); color: var(--text); }
   .num-mini {
     width: 100%; background: var(--input); border: 1px solid transparent;
@@ -222,6 +339,9 @@
   .layer-ico { width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid #ddd; flex-shrink: 0; }
   .layer-ico.lb { border-radius: 50%; border-style: dashed; border-color: #7cc4fa; background: rgba(124,196,250,0.2); }
   .layer-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .layer-z { font-size: 9px; color: var(--muted); font-family: ui-monospace, monospace; min-width: 14px; text-align: right; opacity: 0.75; }
+  .layer-tag { font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.03em; padding: 1px 4px; border-radius: 3px; background: rgba(255,255,255,0.08); color: var(--text-2); flex-shrink: 0; }
+  .layer-rename { flex: 1; min-width: 0; background: var(--input); color: #fff; border: 1px solid var(--acc); border-radius: 3px; font-size: 11px; padding: 1px 4px; outline: none; }
   .layer-dim { font-size: 9.5px; color: var(--muted); font-family: ui-monospace, monospace; }
 
   .effect-row {
@@ -239,18 +359,6 @@
   .color-chip::-webkit-color-swatch-wrapper { padding: 0; }
   .color-chip::-webkit-color-swatch { border: none; border-radius: 3px; }
 
-  .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #232323; padding: 3px; border-radius: 6px; }
-  .mode-switch button {
-    background: transparent; border: none; color: var(--muted);
-    font-size: 10.5px; font-weight: 500; height: 22px; border-radius: 4px; cursor: pointer;
-  }
-  .mode-switch button.active { background: var(--acc); color: #fff; }
-
-  .classic-grp { margin-top: 8px; border-top: 1px solid var(--line-soft); padding-top: 8px; }
-  .classic-grp h4 { margin: 0 0 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-  .classic-row { display: grid; grid-template-columns: 1fr 50px; gap: 6px; align-items: center; margin-bottom: 6px; }
-  .classic-row label { font-size: 10.5px; color: var(--text-2); grid-column: 1 / -1; }
-
   .insp-foot { padding: 10px 12px; border-top: 1px solid var(--line-soft); display: flex; flex-direction: column; gap: 6px; }
   #applyMsg { font-size: 10px; color: var(--muted); min-height: 13px; font-family: ui-monospace, monospace; }
   .hidden { display: none !important; }
@@ -261,6 +369,14 @@
   <div class="stage-wrap">
     <canvas id="gl" width="1120" height="720"></canvas>
     <div class="sel-box" id="selBox">
+      <div class="sel-rot" data-rot="nw" title="Drag to rotate (Shift snaps 15°)"></div>
+      <div class="sel-rot" data-rot="ne" title="Drag to rotate (Shift snaps 15°)"></div>
+      <div class="sel-rot" data-rot="se" title="Drag to rotate (Shift snaps 15°)"></div>
+      <div class="sel-rot" data-rot="sw" title="Drag to rotate (Shift snaps 15°)"></div>
+      <div class="sel-edge" data-h="n"></div>
+      <div class="sel-edge" data-h="s"></div>
+      <div class="sel-edge" data-h="e"></div>
+      <div class="sel-edge" data-h="w"></div>
       <div class="sel-handle" data-h="nw" style="left:0;top:0"></div>
       <div class="sel-handle" data-h="n"  style="left:50%;top:0"></div>
       <div class="sel-handle" data-h="ne" style="left:100%;top:0"></div>
@@ -269,9 +385,21 @@
       <div class="sel-handle" data-h="s"  style="left:50%;top:100%"></div>
       <div class="sel-handle" data-h="sw" style="left:0;top:100%"></div>
       <div class="sel-handle" data-h="w"  style="left:0;top:50%"></div>
+      <div class="shape-dot" id="dotRadius" title="Drag to adjust Corner Radius"></div>
+      <div class="shape-dot" id="dotRatio" title="Drag to adjust Star Ratio"></div>
+      <div class="shape-dot" id="dotCount" title="Drag to adjust Vertex Count"></div>
+      <svg class="grad-overlay" id="gradOverlay"><line id="gradLine" stroke="#fff" stroke-width="1.5" stroke-opacity="0.9" style="filter:drop-shadow(0 0 2px rgba(0,0,0,0.8))"/><line id="gradLinePerp" stroke="transparent" stroke-width="1" style="display:none"/><line id="gradLineHit" stroke="transparent" stroke-width="14" style="pointer-events:stroke;cursor:crosshair"/></svg>
+      <div class="grad-dot" id="gDot0" title="Drag gradient start stop"></div>
+      <div class="grad-dot" id="gDot1" title="Drag gradient end stop / angle"></div>
+      <div id="gMidDots"></div>
+      <div class="grad-dot ell" id="gDotEll" title="Drag to stretch radial/diamond into an ellipse"></div>
+      <div class="dot-badge" id="dotBadge"></div>
       <div class="sel-badge" id="selBadge">160 × 160</div>
     </div>
+    <div class="marquee-box" id="marqueeBox"></div>
+    <svg class="snap-svg" id="snapSvg"></svg>
     <div class="canvas-info" id="info"></div>
+    <svg class="draw-svg" id="drawSvg"></svg>
 
     <!-- Floating Glass Effect Popover -->
     <div class="glass-popover hidden" id="glassPopover">
@@ -280,12 +408,7 @@
         <button class="gp-close" id="btnClosePopover">×</button>
       </div>
       <div class="gp-body">
-        <div class="mode-switch">
-          <button type="button" id="modeFigma" class="active">Figma Exact</button>
-          <button type="button" id="modeClassic">Classic</button>
-        </div>
-        <div id="popoverFigmaControls"></div>
-        <div id="popoverClassicControls" class="hidden"></div>
+        <div id="popoveruBlurControls"></div>
       </div>
     </div>
 
@@ -302,31 +425,53 @@
           <input type="number" class="num-mini" id="inLayerBlurNum" min="0" step="1" value="32" />
         </div>
         <div class="fg-row">
-          <label>Opacity</label>
-          <input type="range" class="fg-range" id="inLbAlpha" min="0" max="100" step="1" value="100" />
-          <input type="number" class="num-mini" id="inLbAlphaNum" min="0" max="100" step="1" value="100" />
+          <label>Blur Depth</label>
+          <input type="range" class="fg-range" id="inLbAlpha" min="0" max="100" step="1" value="50" />
+          <input type="number" class="num-mini" id="inLbAlphaNum" min="0" max="100" step="1" value="50" />
         </div>
         <div class="fg-row">
-          <label>Falloff</label>
-          <input type="range" class="fg-range" id="inLbFalloff" min="0.1" max="1.0" step="0.02" value="0.85" />
-          <input type="number" class="num-mini" id="inLbFalloffNum" min="0.05" max="1.0" step="0.02" value="0.85" />
+          <label>Fade Rate</label>
+          <input type="range" class="fg-range" id="inLbFalloff" min="0.05" max="1.0" step="0.01" value="0.35" />
+          <input type="number" class="num-mini" id="inLbFalloffNum" min="0.05" max="1.0" step="0.01" value="0.35" />
         </div>
       </div>
     </div>
 
-    <!-- Bottom Floating Toolbar -->
+    <!-- Bottom Floating uBlur UI3 Toolbar (exact crisp SVG icons) -->
     <div class="float-bar">
-      <button class="tb-btn" id="btnAddGlassTb">+ Glass</button>
-      <button class="tb-btn" id="btnAddLbTb">+ Layer Blur</button>
+      <div class="tb-group">
+        <button class="tb-btn ico-only active" id="toolMoveBtn" title="Move (V)"><svg viewBox="0 0 16 16"><path d="M3.5 2.5l9 5.3-3.9 1.1-1.7 3.8z"/></svg></button>
+        <button class="tb-caret" data-menu="menuMove" title="Move tools">⌄</button>
+        <div class="tb-menu hidden" id="menuMove">
+          <button class="tb-item active" data-tool="move"><span class="ck">✓</span><svg viewBox="0 0 16 16"><path d="M3.5 2.5l9 5.3-3.9 1.1-1.7 3.8z"/></svg>Move<span class="sc">V</span></button>
+          <button class="tb-item" data-tool="hand"><span class="ck"></span><svg viewBox="0 0 16 16"><path d="M5 8V4.2a.8.8 0 111.6 0V7M6.6 7V3a.8.8 0 111.6 0v4M8.2 7V3.6a.8.8 0 111.6 0V7M9.8 7V5a.8.8 0 111.6 0v4.3c0 2.4-1.6 4.2-4 4.2-1.8 0-3-1-3.9-2.8L2.6 8.8a.9.9 0 011.5-1L5 8.9"/></svg>Hand tool<span class="sc">H</span></button>
+          <button class="tb-item" data-tool="scale"><span class="ck"></span><svg viewBox="0 0 16 16"><path d="M6.5 9.5L12.5 3.5M9 3.5h3.5V7M3.5 12.5h9V9M3.5 12.5v-9H7"/></svg>Scale<span class="sc">K</span></button>
+        </div>
+      </div>
+      <div class="tb-group">
+        <button class="tb-btn ico-only" id="toolShapeBtn" title="Shapes (R)"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/></svg></button>
+        <button class="tb-caret" data-menu="menuShapes" title="Shape tools">⌄</button>
+        <div class="tb-menu hidden" id="menuShapes">
+          <button class="tb-item active" data-tool="rect"><span class="ck">✓</span><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.2"/></svg>Rectangle<span class="sc">R</span></button>
+          <button class="tb-item" data-tool="line"><span class="ck"></span><svg viewBox="0 0 16 16"><path d="M2.5 13.5l11-11"/></svg>Line<span class="sc">L</span></button>
+          <button class="tb-item" data-tool="arrow"><span class="ck"></span><svg viewBox="0 0 16 16"><path d="M2.5 13.5l11-11M7.5 2.5h6v6"/></svg>Arrow<span class="sc">Shift+L</span></button>
+          <button class="tb-item" data-tool="ellipse"><span class="ck"></span><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/></svg>Ellipse<span class="sc">O</span></button>
+          <button class="tb-item" data-tool="polygon"><span class="ck"></span><svg viewBox="0 0 16 16"><path d="M8 2.5l5.5 10h-11z"/></svg>Polygon</button>
+          <button class="tb-item" data-tool="star"><span class="ck"></span><svg viewBox="0 0 16 16"><path d="M8 2l1.8 4.1 4.4.4-3.3 3 .9 4.3L8 11.6l-3.8 2.2.9-4.3-3.3-3 4.4-.4z"/></svg>Star</button>
+          <button class="tb-item" id="menuUploadImg"><span class="ck"></span><svg viewBox="0 0 16 16"><rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.2"/><circle cx="5.6" cy="6" r="1"/><path d="M2.6 11.5l3.3-3 2.5 2.2 2.4-2.5 2.6 3.3"/></svg>Image/video…<span class="sc">Ctrl+⇧K</span></button>
+        </div>
+      </div>
+      <div class="tb-group">
+        <button class="tb-btn ico-only" id="toolPenBtn" title="Pen / Custom Shape (P)"><svg viewBox="0 0 16 16"><path d="M8 2l4.2 5.4L9.8 13H6.2L3.8 7.4z"/><path d="M8 2v6"/><circle cx="8" cy="8.5" r="1.2"/></svg></button>
+        <button class="tb-caret" data-menu="menuPen" title="Draw tools">⌄</button>
+        <div class="tb-menu hidden" id="menuPen">
+          <button class="tb-item active" data-tool="pen"><span class="ck">✓</span><svg viewBox="0 0 16 16"><path d="M8 2l4.2 5.4L9.8 13H6.2L3.8 7.4z"/><path d="M8 2v6"/><circle cx="8" cy="8.5" r="1.2"/></svg>Pen<span class="sc">P</span></button>
+          <button class="tb-item" data-tool="pencil"><span class="ck"></span><svg viewBox="0 0 16 16"><path d="M2.5 13.5l1.2-3.7L10.9 2.6l2.5 2.5-7.2 7.2z"/><path d="M9.4 4.1l2.5 2.5"/></svg>Pencil<span class="sc">Shift+P</span></button>
+        </div>
+      </div>
+      <button class="tb-btn ico-only" id="toolTextBtn" data-tool="text" title="Text (T)"><svg viewBox="0 0 16 16"><path d="M3 3.5h10M8 3.5v9.5M6 13h4"/></svg></button>
       <div class="tb-sep"></div>
-      <button class="tb-btn active" data-bg="tahoe">Tahoe</button>
-      <button class="tb-btn" data-bg="sunset">Sunset</button>
-      <button class="tb-btn" data-bg="code">Code</button>
-      <button class="tb-btn" data-bg="grid">Grid</button>
-      <div class="tb-sep"></div>
-      <button class="tb-btn" data-bg="custom" id="btnCustomBgTb">Upload Backdrop</button>
-      <div class="tb-sep"></div>
-      <button class="tb-btn" id="btnCenterTb">Recenter</button>
+      <button class="tb-btn" id="btnCenterTb" title="Reset view & recenter">100%</button>
     </div>
   </div>
 </main>
@@ -343,8 +488,10 @@
     <!-- Multi-Shape Layers Panel -->
     <div class="sec">
       <div class="sec-head">
-        <span class="sec-title">Layers</span>
+        <span class="sec-title">Layer Map</span>
         <div style="display:flex;gap:3px">
+          <button type="button" class="fbtn" id="btnUndo" title="Undo (Ctrl+Z)" style="height:20px;font-size:11px;padding:0 5px">↶</button>
+          <button type="button" class="fbtn" id="btnRedo" title="Redo (Ctrl+Shift+Z)" style="height:20px;font-size:11px;padding:0 5px">↷</button>
           <button type="button" class="fbtn" id="btnAddGlass" style="height:20px;font-size:10px;padding:0 5px">+ Glass</button>
           <button type="button" class="fbtn" id="btnAddLb" style="height:20px;font-size:10px;padding:0 5px">+ Blur</button>
         </div>
@@ -360,18 +507,39 @@
         <button type="button" class="fbtn" id="btnDupLayer">Duplicate</button>
         <button type="button" class="fbtn danger" id="btnDelLayer">Delete</button>
       </div>
+      <div class="grid-2" style="margin-top:5px">
+        <button type="button" class="fbtn" id="btnGroup" title="Group Selected (Ctrl+G)">Group</button>
+        <button type="button" class="fbtn" id="btnUngroup" title="Ungroup / Separate (Ctrl+Shift+G)">Ungroup</button>
+      </div>
     </div>
 
-    <!-- Layout (Uncapped W/H & Position) -->
+    <!-- Position & Alignment -->
     <div class="sec">
       <div class="sec-head">
-        <span class="sec-title">Layout</span>
+        <span class="sec-title">Position</span>
         <span class="sec-sub">Uncapped</span>
+      </div>
+      <div class="align-row">
+        <button type="button" class="fbtn" data-align="left" title="Align Left"><svg viewBox="0 0 16 16"><path d="M2.5 2.5v11M5 5h8.5M5 9.5h5.5"/></svg></button>
+        <button type="button" class="fbtn" data-align="centerH" title="Align Center H"><svg viewBox="0 0 16 16"><path d="M8 2.5v11M3.5 5h9M5 9.5h6"/></svg></button>
+        <button type="button" class="fbtn" data-align="right" title="Align Right"><svg viewBox="0 0 16 16"><path d="M13.5 2.5v11M2.5 5H11M5.5 9.5H11"/></svg></button>
+        <button type="button" class="fbtn" data-align="top" title="Align Top"><svg viewBox="0 0 16 16"><path d="M2.5 2.5h11M5 5v8.5M9.5 5v5.5"/></svg></button>
+        <button type="button" class="fbtn" data-align="centerV" title="Align Middle V"><svg viewBox="0 0 16 16"><path d="M2.5 8h11M5 3.5v9M9.5 5v6"/></svg></button>
+        <button type="button" class="fbtn" data-align="bottom" title="Align Bottom"><svg viewBox="0 0 16 16"><path d="M2.5 13.5h11M5 2.5V11M9.5 5.5V11"/></svg></button>
       </div>
       <div class="grid-2" style="margin-bottom:6px">
         <label class="field"><span class="k">X</span><input type="number" id="inX" step="1" /></label>
         <label class="field"><span class="k">Y</span><input type="number" id="inY" step="1" /></label>
       </div>
+      <div class="grid-2">
+        <label class="field" title="Rotation (°)"><span class="k">∠</span><input type="number" id="inRot" step="1" value="0" /></label>
+        <button type="button" class="fbtn" id="btnRot90" title="Rotate 90°">↻ 90°</button>
+      </div>
+    </div>
+
+    <!-- Layout -->
+    <div class="sec">
+      <div class="sec-head"><span class="sec-title">Layout</span></div>
       <div class="grid-2" style="margin-bottom:6px">
         <label class="field"><span class="k">W</span><input type="number" id="inW" min="8" step="1" /></label>
         <label class="field"><span class="k">H</span><input type="number" id="inH" min="8" step="1" /></label>
@@ -386,32 +554,99 @@
     <!-- Appearance -->
     <div class="sec">
       <div class="sec-head"><span class="sec-title">Appearance</span></div>
-      <div class="grid-2">
+      <div class="grid-3">
+        <label class="field" title="Layer opacity (%)"><span class="k">◐</span><input type="number" id="inLayerOp" min="0" max="100" step="1" value="100" /></label>
         <label class="field" title="Corner radius (px)"><span class="k">╭</span><input type="number" id="inR" min="0" step="1" /></label>
-        <label class="field" title="Corner smoothing (0–1)"><span class="k">S</span><input type="number" id="inSmooth" min="0" max="1" step="0.05" /></label>
+        <label class="field" title="Corner smoothing (0–2)"><span class="k">S</span><input type="number" id="inSmooth" min="0" max="2" step="0.05" /></label>
+      </div>
+      <div class="grid-2 hidden" id="countRow" style="margin-top:6px">
+        <label class="field" title="Polygon / Star vertex count"><span class="k">⬡</span><input type="number" id="inPolyCount" min="3" max="24" step="1" value="3" /></label>
+        <label class="field hidden" id="ratioWrap" title="Star inner ratio (%)"><span class="k">％</span><input type="number" id="inStarRatio" min="15" max="95" step="1" value="44" /></label>
       </div>
     </div>
 
-    <!-- Fill & Backdrop -->
+    <!-- Text Content (only shown for text layers) -->
+    <div class="sec hidden" id="textSec">
+      <div class="sec-head"><span class="sec-title">Text</span></div>
+      <label class="field" style="margin-bottom:6px"><input type="text" id="inTextVal" placeholder="Text..." /></label>
+      <div class="grid-2">
+        <label class="field"><span class="k">px</span><input type="number" id="inFontSize" min="8" max="240" step="1" value="42" /></label>
+        <div class="field"><input type="color" class="color-chip" id="inTextColor" value="#ffffff" /><span class="k">Col</span></div>
+      </div>
+    </div>
+
+    <!-- Fill & Backdrop (uBlur Solid / Linear / Radial / Angular / Diamond) -->
     <div class="sec">
-      <div class="sec-head"><span class="sec-title">Fill & Backdrop</span></div>
+      <div class="sec-head">
+        <span class="sec-title">Fill</span>
+        <div class="field" style="height:20px;padding:0 5px;width:96px">
+          <select id="inFillType" style="font-size:10px">
+            <option value="solid">Solid</option>
+            <option value="linear">Linear</option>
+            <option value="radial">Radial</option>
+            <option value="angular">Angular</option>
+            <option value="diamond">Diamond</option>
+          </select>
+        </div>
+      </div>
+      <div id="gradPreviewBar" class="hidden" style="position:relative;height:18px;border-radius:5px;border:1px solid var(--line);margin-bottom:8px;background:linear-gradient(90deg,#d9d9d9,#737373)">
+        <div class="grad-bar-dot" id="gbarDot0" style="left:0%;background:#d9d9d9" title="Drag Stop 0 position"></div>
+        <div class="grad-bar-dot" id="gbarDot1" style="left:100%;background:#737373" title="Drag Stop 1 position"></div>
+      </div>
       <div class="grid-2" id="fillRow" style="margin-bottom:6px">
         <div class="field">
           <input type="color" class="color-chip" id="inTintColor" />
           <input type="text" id="inTintHex" maxlength="7" />
         </div>
-        <label class="field" title="Tint opacity (%)"><span class="k">%</span><input type="number" id="inTintAlpha" min="0" max="100" step="1" /></label>
+        <label class="field" title="Fill opacity (%)"><span class="k">%</span><input type="number" id="inTintAlpha" min="0" max="100" step="1" /></label>
+      </div>
+      <div id="gradRow" class="hidden" style="margin-bottom:6px">
+        <div class="grid-2" style="margin-bottom:6px">
+          <label class="field" title="Gradient angle (°)"><span class="k">∠</span><input type="number" id="inGradAngle" step="1" value="180" /></label>
+          <div style="display:flex;gap:3px">
+            <button type="button" class="fbtn" id="btnGradSwap" title="Flip stops" style="flex:1;padding:0">⇄</button>
+            <button type="button" class="fbtn" id="btnGradRot" title="Rotate 90°" style="flex:1;padding:0">↻</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+          <span style="font-size:10.5px;color:var(--text-2);font-weight:600">Stops</span>
+          <button type="button" class="fbtn" id="btnAddStop" title="Add color stop (max 6)" style="height:18px;font-size:12px;padding:0 6px">+</button>
+        </div>
+        <div id="stopsList" style="display:flex;flex-direction:column;gap:3px;margin-bottom:4px"></div>
+        <div class="hidden">
+          <input type="color" id="inTintColor2" value="#737373" /><input type="text" id="inTintHex2" value="#737373" />
+          <input type="number" id="inGradS0" value="0" /><input type="number" id="inGradS1" value="100" />
+        </div>
       </div>
       <button type="button" class="fbtn" id="btnUploadBg" style="width:100%">↑ Upload Custom Wallpaper</button>
       <input type="file" id="bgFileIn" accept="image/*" hidden />
     </div>
 
-    <!-- Active Layer Effect Controls -->
+    <!-- Stroke (uBlur-style Inside / Center / Outside) -->
+    <div class="sec" id="strokeSec">
+      <div class="sec-head"><span class="sec-title">Stroke</span></div>
+      <div class="grid-2" style="margin-bottom:6px">
+        <div class="field">
+          <input type="color" class="color-chip" id="inStrokeColor" value="#ffffff" />
+          <input type="text" id="inStrokeHex" maxlength="7" value="#FFFFFF" />
+        </div>
+        <label class="field" title="Stroke opacity (%)"><span class="k">%</span><input type="number" id="inStrokeAlpha" min="0" max="100" step="1" value="0" /></label>
+      </div>
+      <div class="grid-2">
+        <div class="field"><select id="inStrokePos"><option value="0">Inside</option><option value="1">Center</option><option value="2">Outside</option></select></div>
+        <label class="field" title="Stroke weight (px)"><span class="k">≡</span><input type="number" id="inStrokeW" min="0" max="64" step="0.5" value="1" /></label>
+      </div>
+    </div>
+
+    <!-- Active Layer Effects + uBlur '+' Menu -->
     <div class="sec">
-      <div class="sec-head"><span class="sec-title">Effect</span></div>
+      <div class="sec-head">
+        <span class="sec-title">Effects</span>
+        <button type="button" class="fbtn icon" id="btnAddEffectMenu" title="Add effect">+</button>
+      </div>
       <div class="effect-row active" id="effectGlassRow">
         <span style="width:12px;height:12px;border-radius:50%;border:1.5px solid #e5e5e5;display:inline-block"></span>
-        <span class="effect-name" id="effectModeLabel">Glass (Figma Exact)</span>
+        <span class="effect-name" id="effectModeLabel">Glass (uBlur Exact)</span>
         <span style="font-size:10px;color:var(--muted)">Edit</span>
       </div>
       <div class="effect-row hidden" id="effectLayerBlurRow">
@@ -419,6 +654,39 @@
         <span class="effect-name">Layer Blur</span>
         <span id="layerBlurVal" style="font-size:10px;color:var(--muted);font-family:ui-monospace,monospace">32 px</span>
       </div>
+      <div class="effects-menu hidden" id="effectsMenu">
+        <button type="button" class="tb-item" data-eff="innerShadow"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M4.5 5.5h7"/></svg>Inner shadow</button>
+        <button type="button" class="tb-item" data-eff="dropShadow"><svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="9.5" height="9.5" rx="2"/><path d="M5 13.5h7.5a1 1 0 001-1V5"/></svg>Drop shadow</button>
+        <button type="button" class="tb-item" data-eff="layerBlur"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" stroke-dasharray="1.5 2"/></svg>Layer blur</button>
+        <button type="button" class="tb-item" data-eff="glass"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M5.2 6.2a4 4 0 014.5-1.5"/></svg>Glass</button>
+      </div>
+    </div>
+
+    <!-- Export Active Element (uBlur-style) -->
+    <div class="sec">
+      <div class="sec-head"><span class="sec-title">Export</span></div>
+      <div class="grid-2" style="margin-bottom:6px">
+        <div class="field"><select id="inExpScale"><option value="1">1x</option><option value="2">2x</option><option value="3">3x</option></select></div>
+        <div class="field"><select id="inExpFmt"><option value="png">PNG</option><option value="json">JSON</option><option value="zip">ZIP (Multi)</option></select></div>
+      </div>
+      <button type="button" class="fbtn" id="btnExportQuick" style="width:100%">Export Canvas / Layer</button>
+    </div>
+
+    <!-- Project Folder & Checkpoints -->
+    <div class="sec">
+      <div class="sec-head"><span class="sec-title">Project & Checkpoints</span></div>
+      <label class="field" style="margin-bottom:5px"><span class="k">Name</span><input type="text" id="inProjName" value="ublur-project" placeholder="project-name" /></label>
+      <div class="grid-2" style="margin-bottom:5px">
+        <button type="button" class="fbtn" id="btnSaveCp" title="Save canvas checkpoint locally">Save Checkpoint</button>
+        <button type="button" class="fbtn" id="btnExportProj" title="Download structured project folder (.zip)">Project .zip</button>
+      </div>
+      <div style="display:flex;gap:4px;margin-bottom:5px">
+        <div class="field" style="flex:1"><select id="selCp"><option value="">No checkpoints</option></select></div>
+        <button type="button" class="fbtn" id="btnRestoreCp" title="Restore selected checkpoint" style="padding:0 8px">Load</button>
+        <button type="button" class="fbtn danger" id="btnDelCp" title="Delete selected checkpoint" style="padding:0 6px">✕</button>
+      </div>
+      <button type="button" class="fbtn" id="btnLoadProj" style="width:100%">↑ Open Project / Checkpoint (.zip / .json)</button>
+      <input type="file" id="projFileIn" accept=".json,.zip" hidden />
     </div>
 
     <!-- Glass-only extra sections -->
@@ -488,10 +756,10 @@ const BASE_OPTICS = {
   whiteRim: 0.72, whiteRimWidth: 1.15, whiteRimSpread: 0.65,
   blackRim: 0.0, blackRimWidth: 0.85, blackRimSpread: 0.70,
   prismTint: 0.12,
-  figmaMode: true,
-  figmaLightAngle: -45, figmaLightIntensity: 60,
-  figmaRefraction: 100, figmaDepth: 100, figmaDispersion: 0,
-  figmaFrost: 0, figmaSplay: 0,
+  ublurMode: true,
+  ublurLightAngle: -45, ublurLightIntensity: 60,
+  ublurRefraction: 100, ublurDepth: 100, ublurDispersion: 35,
+  ublurFrost: 0, ublurSplay: 0,
   shadowY: 5, shadowBlur: 33, shadowSpread: -16, shadowAlpha: 0.07,
 };
 
@@ -515,42 +783,12 @@ const SETS = [
 const presetState = {};
 for (const s of SETS) presetState[s.id] = { ...BASE_OPTICS, r: s.r, smooth: s.smooth, frost: s.frost };
 
-const FIGMA_SLIDERS = [
-  ['figmaRefraction', 'Refraction', 0, 100, 1],
-  ['figmaDepth', 'Depth', 2, 100, 1],
-  ['figmaDispersion', 'Dispersion', 0, 100, 1],
-  ['figmaFrost', 'Frost', 0, 100, 1],
-  ['figmaSplay', 'Splay', 0, 100, 1],
-];
-
-const CLASSIC_GROUPS = [
-  ['Optics & Refraction', [
-    ['frost', 'Frost Blur (px)', 0, 48, 0.5],
-    ['depthRatio', 'Depth Ratio', 0.1, 5.0, 0.01],
-    ['maxDepth', 'Max Depth (px)', 6, 300, 1],
-    ['slopePow', 'Slope Power', 0.8, 7.0, 0.05],
-    ['slopeGain', 'Slope Gain', 0.0, 5.0, 0.02],
-    ['thick', 'Thickness', 0, 300, 2],
-    ['iorCenter', 'IOR Center', 1.05, 1.8, 0.01],
-    ['iorSpread', 'Dispersion Δ', 0, 0.30, 0.002],
-  ]],
-  ['Lighting', [
-    ['lightAngle', 'Light Angle (°)', -180, 180, 1],
-    ['lightIntensity', 'Light Intensity', 0, 2.0, 0.02],
-    ['backGlow', 'Opposite Glow', 0, 1.2, 0.02],
-    ['rimFloor', 'Rim Floor', 0, 0.6, 0.01],
-    ['bevelIntensity', 'Bevel Glow', 0, 1.5, 0.02],
-    ['bevelWidth', 'Bevel Width', 0.5, 12.0, 0.5],
-  ]],
-  ['Rims', [
-    ['whiteRim', 'White Rim', 0, 1.5, 0.01],
-    ['whiteRimWidth', 'White Width', 0.2, 4.0, 0.05],
-    ['whiteRimSpread', 'White Spread', 0, 1.0, 0.01],
-    ['prismTint', 'Prism Tint', 0, 0.6, 0.01],
-    ['blackRim', 'Black Rim', 0, 1.0, 0.01],
-    ['blackRimWidth', 'Black Width', 0.2, 4.0, 0.05],
-    ['blackRimSpread', 'Black Spread', 0, 8.0, 0.1],
-  ]],
+const UBLUR_SLIDERS = [
+  ['ublurRefraction', 'Refraction', 0, 100, 1],
+  ['ublurDepth', 'Depth', 2, 100, 1],
+  ['ublurDispersion', 'Dispersion', 0, 100, 1],
+  ['ublurFrost', 'Frost', 0, 100, 1],
+  ['ublurSplay', 'Splay', 0, 100, 1],
 ];
 
 // Independent Multi-Layer Scene (index 0 = bottom, last = top)
@@ -580,91 +818,86 @@ const makeLbLayer = (opts = {}) => ({
   falloff: opts.falloff ?? 0.85,
 });
 
-let layers = [
-  makeLbLayer({ name: 'Layer Blur', x: 560, y: 360, w: 320, h: 280, r: 64, blur: 28, opacity: 1.0, falloff: 0.85 }),
-  makeGlassLayer({ presetId: 'qs_media', name: 'QS Media Card', x: 560, y: 360, w: 160, h: 160, r: 38 }),
-];
-let activeLayerId = layers[1].id;
-const getActive = () => layers.find(l => l.id === activeLayerId) || layers[layers.length - 1] || null;
+let layers = [];
+let activeLayerId = null;
+const selectedIds = new Set();
+const getActive = () => layers.find(l => l.id === activeLayerId) || (selectedIds.size ? layers.find(l => selectedIds.has(l.id)) : null) || null;
+const getSelected = () => layers.filter(l => selectedIds.has(l.id));
+let nextGroupUid = 1;
+const expandGroups = ids => {
+  const out = new Set(ids);
+  for (const id of [...out]) {
+    const l = layers.find(x => x.id === id);
+    if (l?.groupId) layers.forEach(m => { if (m.groupId === l.groupId) out.add(m.id); });
+  }
+  return [...out];
+};
+function setSelection(ids, primaryId = null) {
+  selectedIds.clear();
+  expandGroups(ids).forEach(id => { if (layers.some(l => l.id === id)) selectedIds.add(id); });
+  activeLayerId = (primaryId && selectedIds.has(primaryId)) ? primaryId : (selectedIds.size ? [...selectedIds][selectedIds.size - 1] : null);
+}
+let undoStack = [], redoStack = [], clipLayers = [];
+function snapState() { return JSON.stringify({ layers, activeLayerId, selected: [...selectedIds], nextUid }); }
+function pushHistory() {
+  const s = snapState();
+  if (undoStack[undoStack.length - 1] === s) return;
+  undoStack.push(s); if (undoStack.length > 40) undoStack.shift();
+  redoStack.length = 0;
+}
+function restoreState(s) {
+  if (!s) return;
+  const d = JSON.parse(s);
+  layers = d.layers || [];
+  nextUid = d.nextUid || nextUid;
+  setSelection(d.selected || (d.activeLayerId ? [d.activeLayerId] : []), d.activeLayerId);
+  syncInspector(); render();
+}
 
-let bgMode = 'tahoe';
+let bgMode = 'blank';
 let customBgImg = null, customBgUrl = null;
 const canvas = document.getElementById('gl');
 const gl = canvas.getContext('webgl', { antialias:true, premultipliedAlpha:false });
-const W = canvas.width, H = canvas.height;
+const W = 1120, H = 720; // world artboard size
+let viewW = 1120, viewH = 720, bufW = 1120, bufH = 720, dpr = Math.min(window.devicePixelRatio || 1, 2);
+const view = { x: W * 0.5, y: H * 0.5, zoom: 1.0 };
+const worldToScreen = (wx, wy) => [(wx - view.x) * view.zoom + viewW * 0.5, (wy - view.y) * view.zoom + viewH * 0.5];
+const screenToWorld = (sx, sy) => [(sx - viewW * 0.5) / view.zoom + view.x, (sy - viewH * 0.5) / view.zoom + view.y];
+const getWorldPt = e => { const r = canvas.getBoundingClientRect(); return screenToWorld(e.clientX - r.left, e.clientY - r.top); };
 
+// Use half-float FBOs when available to eliminate 8-bit ping-pong blur banding/fringes
+const extHF = gl.getExtension('OES_texture_half_float');
+const extHFL = gl.getExtension('OES_texture_half_float_linear');
+const useHF = !!(extHF && extHFL);
+const FBO_TYPE = useHF ? extHF.HALF_FLOAT_OES : gl.UNSIGNED_BYTE;
+
+const bgScale = 2;
 const bgCanvas = document.createElement('canvas');
-bgCanvas.width = W; bgCanvas.height = H;
+bgCanvas.width = W * bgScale; bgCanvas.height = H * bgScale;
 const bctx = bgCanvas.getContext('2d');
 
 function drawBackdrop(mode) {
-  bctx.clearRect(0, 0, W, H);
-  if (mode === 'tahoe') {
-    const g = bctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, '#10213d'); g.addColorStop(0.5, '#2b4a78'); g.addColorStop(1, '#121826');
-    bctx.fillStyle = g; bctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 6; i++) {
-      bctx.beginPath();
-      bctx.moveTo(0, 180 + i * 75);
-      bctx.bezierCurveTo(320, 40 + i * 90, 720, 560 - i * 40, W, 220 + i * 70);
-      bctx.lineWidth = 48 - i * 5;
-      bctx.strokeStyle = i % 2 === 0 ? 'rgba(235,190,150,0.42)' : 'rgba(110,175,255,0.34)';
-      bctx.stroke();
-    }
-    bctx.fillStyle = 'rgba(255,255,255,0.72)';
-    bctx.font = '600 42px Inter, sans-serif';
-    bctx.fillText('macOS Tahoe · Liquid Glass', 270, 260);
-    bctx.font = '500 20px ui-monospace, monospace';
-    bctx.fillStyle = 'rgba(255,255,255,0.52)';
-    bctx.fillText('Drag shapes freely · Resize handles uncapped', 260, 470);
-  } else if (mode === 'sunset') {
-    const g = bctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, '#ff7b54'); g.addColorStop(0.5, '#8b3a62'); g.addColorStop(1, '#1f2b54');
-    bctx.fillStyle = g; bctx.fillRect(0, 0, W, H);
-    for (let x = 0; x < W; x += 64) {
-      bctx.fillStyle = x % 128 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)';
-      bctx.fillRect(x, 0, 22, H);
-    }
-    bctx.fillStyle = '#fff'; bctx.font = '700 54px Inter, sans-serif';
-    bctx.fillText('DISPERSION TEST', 300, 365);
-  } else if (mode === 'code') {
-    bctx.fillStyle = '#181a20'; bctx.fillRect(0, 0, W, H);
-    const lines = [
-      'float depth = max(2.0, halfMin * clamp(u_figmaDepth / 100.0, 0.0, 1.0));',
-      'vec2 spine = clamp(lp, -(halfS - vec2(halfMin)), halfS - vec2(halfMin));',
-      'float rimCurve = pow(1.0 - u, mix(3.5, 1.5, fSplay));',
-      'float dispPx = rimCurve * depth * 1.03 * fRefr;',
-      'float kD = -fDisp * 0.1665;',
-      'float fSpec = (rimLine * (0.06 + 0.55 * (key + opp))) * u_figmaLightIntensity;',
-    ];
-    bctx.font = '18px ui-monospace, monospace';
-    for (let y = 40; y < H; y += 34) {
-      bctx.fillStyle = ['#7ee787','#79c0ff','#d2a8ff','#ffa657','#ff7b72'][(y/34|0)%5];
-      bctx.fillText(lines[(y/34|0) % lines.length], 40 + ((y%102)*0.4), y);
-    }
-  } else if (mode === 'custom' && customBgImg) {
+  bctx.save();
+  bctx.setTransform(bgScale, 0, 0, bgScale, 0, 0);
+  bctx.fillStyle = '#1e1e1e';
+  bctx.fillRect(0, 0, W, H);
+  if (mode === 'custom' && customBgImg) {
     const iw = customBgImg.naturalWidth, ih = customBgImg.naturalHeight;
     const scale = Math.max(W / iw, H / ih);
     const dw = iw * scale, dh = ih * scale;
     bctx.drawImage(customBgImg, (W - dw) * 0.5, (H - dh) * 0.5, dw, dh);
-  } else {
-    bctx.fillStyle = '#eef2f7'; bctx.fillRect(0, 0, W, H);
-    bctx.strokeStyle = 'rgba(20,30,50,0.14)'; bctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 28) { bctx.beginPath(); bctx.moveTo(x, 0); bctx.lineTo(x, H); bctx.stroke(); }
-    for (let y = 0; y < H; y += 28) { bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(W, y); bctx.stroke(); }
-    bctx.fillStyle = '#1b2434'; bctx.font = '700 44px Inter, sans-serif';
-    bctx.fillText('LIGHT MODE CONTRAST', 290, 360);
   }
+  bctx.restore();
 }
 
-function makeTex(w, h) {
+function makeTex(w, h, type = gl.UNSIGNED_BYTE) {
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  if (w && h) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  if (w && h) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, type, null);
   return t;
 }
 function makeFbo(tex) {
@@ -675,11 +908,55 @@ function makeFbo(tex) {
 }
 
 const bgTex = makeTex();
-const compTexA = makeTex(W, H), compTexB = makeTex(W, H);
+const compTexA = makeTex(bufW, bufH, FBO_TYPE), compTexB = makeTex(bufW, bufH, FBO_TYPE);
 const compFboA = makeFbo(compTexA), compFboB = makeFbo(compTexB);
-const blurTexA = makeTex(W, H), blurTexB = makeTex(W, H);
-const blurFboA = makeFbo(blurTexA), blurFboB = makeFbo(blurTexB);
+// Dual-Kawase blur pyramid (1/2, 1/4, 1/8, 1/16 res) — ~50x faster than full-res Gaussian
+const KW_LEVELS = 4;
+const kwTex = [], kwFbo = [], kwW = [], kwH = [];
+for (let i = 0; i < KW_LEVELS; i++) {
+  const s = 1 << (i + 1);
+  const w = Math.max(1, bufW >> (i + 1)), h = Math.max(1, bufH >> (i + 1));
+  const t = makeTex(w, h, FBO_TYPE);
+  kwTex.push(t); kwFbo.push(makeFbo(t)); kwW.push(w); kwH.push(h);
+}
+let activeFboType = FBO_TYPE;
+if (useHF && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+  activeFboType = gl.UNSIGNED_BYTE;
+  for (const t of [compTexA, compTexB, ...kwTex]) {
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, bufW, bufH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  }
+}
 gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+function resizeViewport() {
+  const rect = canvas.parentElement.getBoundingClientRect();
+  viewW = Math.max(1, Math.round(rect.width));
+  viewH = Math.max(1, Math.round(rect.height));
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const nw = Math.max(1, Math.round(viewW * dpr));
+  const nh = Math.max(1, Math.round(viewH * dpr));
+  if (nw === bufW && nh === bufH && canvas.width === nw && canvas.height === nh) return;
+  bufW = nw; bufH = nh;
+  canvas.width = bufW; canvas.height = bufH;
+  for (const t of [compTexA, compTexB]) {
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, bufW, bufH, 0, gl.RGBA, activeFboType, null);
+  }
+  for (let i = 0; i < KW_LEVELS; i++) {
+    kwW[i] = Math.max(1, bufW >> (i + 1));
+    kwH[i] = Math.max(1, bufH >> (i + 1));
+    gl.bindTexture(gl.TEXTURE_2D, kwTex[i]);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, kwW[i], kwH[i], 0, gl.RGBA, activeFboType, null);
+  }
+}
+
+function fitView() {
+  const pad = 0.94;
+  view.zoom = Math.max(0.05, Math.min(viewW / W, viewH / H) * pad);
+  view.x = W * 0.5;
+  view.y = H * 0.5;
+}
 
 function uploadBackdrop() {
   drawBackdrop(bgMode);
@@ -689,120 +966,283 @@ function uploadBackdrop() {
 }
 
 const VS = `attribute vec2 p; varying vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0.0,1.0); }`;
-const COPY_FS = `precision mediump float; uniform sampler2D u_tex; varying vec2 vUv; void main(){ gl_FragColor = texture2D(u_tex, vUv); }`;
-const BLUR_FS = `precision mediump float;
-uniform sampler2D u_tex; uniform vec2 u_dir; uniform float u_rad; varying vec2 vUv;
+const COPY_FS = `precision highp float; uniform sampler2D u_tex; varying vec2 vUv;
+float dither(vec2 p){ return (fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; }
+void main(){ vec3 c = texture2D(u_tex, vUv).rgb + vec3(dither(gl_FragCoord.xy)); gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }`;
+const BG_FS = `precision highp float;
+uniform sampler2D u_bg; uniform vec2 u_view; uniform vec2 u_world; uniform vec3 u_cam;
+varying vec2 vUv;
 void main(){
-  if (u_rad < 0.25) { gl_FragColor = texture2D(u_tex, vUv); return; }
-  // Overlapping bilinear taps (stride <= 1.5px): zero skipping, zero fringe/banding lines
-  float sigma = max(u_rad * 0.65, 0.75);
-  float stepSz = clamp(sigma / 5.5, 0.5, 1.5);
-  vec3 acc = vec3(0.0); float wsum = 0.0;
-  for (int i = -12; i <= 12; i++) {
-    float x = float(i) * stepSz;
-    float w = exp(-(x*x)/(2.0*sigma*sigma));
-    acc += texture2D(u_tex, clamp(vUv + u_dir * x, 0.001, 0.999)).rgb * w;
-    wsum += w;
+  vec2 sp = vec2(vUv.x * u_view.x, (1.0 - vUv.y) * u_view.y);
+  vec2 wp = (sp - u_view * 0.5) / u_cam.z + u_cam.xy;
+  if (wp.x < 0.0 || wp.y < 0.0 || wp.x > u_world.x || wp.y > u_world.y) {
+    gl_FragColor = vec4(0.1176, 0.1176, 0.1176, 1.0);
+    return;
   }
-  gl_FragColor = vec4(acc / wsum, 1.0);
+  vec2 buv = vec2(wp.x / u_world.x, 1.0 - wp.y / u_world.y);
+  gl_FragColor = vec4(texture2D(u_bg, buv).rgb, 1.0);
+}`;
+// Dual-Kawase Downsample (5 taps) & Upsample (8 taps) — silky smooth, zero fringes, 50x faster
+const KW_DOWN_FS = `precision highp float;
+uniform sampler2D u_tex; uniform vec2 u_hp; varying vec2 vUv;
+void main(){
+  vec3 sum = texture2D(u_tex, vUv).rgb * 4.0;
+  sum += texture2D(u_tex, clamp(vUv + vec2(-u_hp.x, -u_hp.y), 0.001, 0.999)).rgb;
+  sum += texture2D(u_tex, clamp(vUv + vec2( u_hp.x, -u_hp.y), 0.001, 0.999)).rgb;
+  sum += texture2D(u_tex, clamp(vUv + vec2(-u_hp.x,  u_hp.y), 0.001, 0.999)).rgb;
+  sum += texture2D(u_tex, clamp(vUv + vec2( u_hp.x,  u_hp.y), 0.001, 0.999)).rgb;
+  gl_FragColor = vec4(sum * 0.125, 1.0);
+}`;
+const KW_UP_FS = `precision highp float;
+uniform sampler2D u_tex; uniform vec2 u_hp; varying vec2 vUv;
+void main(){
+  vec3 sum = texture2D(u_tex, clamp(vUv + vec2(-u_hp.x * 2.0, 0.0), 0.001, 0.999)).rgb;
+  sum += texture2D(u_tex, clamp(vUv + vec2(-u_hp.x,  u_hp.y), 0.001, 0.999)).rgb * 2.0;
+  sum += texture2D(u_tex, clamp(vUv + vec2(0.0,  u_hp.y * 2.0), 0.001, 0.999)).rgb;
+  sum += texture2D(u_tex, clamp(vUv + vec2( u_hp.x,  u_hp.y), 0.001, 0.999)).rgb * 2.0;
+  sum += texture2D(u_tex, clamp(vUv + vec2( u_hp.x * 2.0, 0.0), 0.001, 0.999)).rgb;
+  sum += texture2D(u_tex, clamp(vUv + vec2( u_hp.x, -u_hp.y), 0.001, 0.999)).rgb * 2.0;
+  sum += texture2D(u_tex, clamp(vUv + vec2(0.0, -u_hp.y * 2.0), 0.001, 0.999)).rgb;
+  sum += texture2D(u_tex, clamp(vUv + vec2(-u_hp.x, -u_hp.y), 0.001, 0.999)).rgb * 2.0;
+  gl_FragColor = vec4(sum * 0.0833333, 1.0);
 }`;
 
 const LB_FS = `precision highp float;
 uniform sampler2D u_bg; uniform sampler2D u_blur;
-uniform vec2 u_res; uniform vec2 u_center; uniform vec2 u_size;
-uniform float u_r; uniform float u_smooth; uniform float u_opacity; uniform float u_falloff;
+uniform vec2 u_res; uniform vec3 u_cam; uniform vec2 u_center; uniform vec2 u_size;
+uniform float u_opacity; uniform float u_falloff;
+uniform vec3 u_tintColor; uniform float u_tintAlpha; uniform float u_fillGrad; uniform float u_gradAngle;
+uniform vec2 u_gradCenter; uniform float u_gradAspect; uniform vec4 u_gCols[6]; uniform float u_gPos[6]; uniform float u_gCount;
 varying vec2 vUv;
-float sdRoundRect(vec2 p, vec2 b, float r){
-  vec2 q = abs(p) - b + r;
-  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+float gaussCdf(float dist, float sigma){
+  float z = clamp(((dist - sigma * 1.8) / sigma) * 1.702, -16.0, 16.0);
+  return 1.0 / (1.0 + exp(-z));
 }
 void main(){
-  vec2 px = vec2(vUv.x * u_res.x, (1.0 - vUv.y) * u_res.y);
+  vec2 sp = vec2(vUv.x * u_res.x, (1.0 - vUv.y) * u_res.y);
+  vec2 px = (sp - u_res * 0.5) / u_cam.z + u_cam.xy;
   vec2 lp = px - u_center;
   vec2 halfS = u_size * 0.5;
-  float rEff = clamp(u_r * (1.0 + u_smooth * 0.14), 0.0, min(halfS.x, halfS.y));
-  float d = sdRoundRect(lp, halfS, rEff);
   vec3 bg = texture2D(u_bg, vUv).rgb;
   vec3 bl = texture2D(u_blur, vUv).rgb;
-  float span = max(min(halfS.x, halfS.y) * u_falloff, 1.0);
-  float t = clamp(-d / span, 0.0, 1.0);
-  float m = pow(t * t * (3.0 - 2.0 * t), 1.15) * u_opacity;
+  if (u_tintAlpha > 0.001) {
+    vec2 nuv = (lp - u_gradCenter * u_size) / max(u_size, vec2(1.0));
+    float ga = u_gradAngle * 0.0174532925;
+    vec2 gDir = vec2(sin(ga), -cos(ga));
+    vec2 rn = vec2(nuv.x * cos(ga) + nuv.y * sin(ga), -nuv.x * sin(ga) + nuv.y * cos(ga));
+    rn.x /= max(u_gradAspect, 0.05);
+    float gt = u_fillGrad < 1.5 ? (dot(nuv, gDir) + 0.5) : (u_fillGrad < 2.5 ? length(rn * 2.0) : (u_fillGrad < 3.5 ? fract((atan(nuv.y, nuv.x) - ga + 3.14159265) / 6.2831853) : (abs(rn.x) + abs(rn.y)) * 2.0));
+    vec4 gSample = u_gCols[0];
+    if (u_gCount >= 2.0) {
+      for (int si = 1; si < 6; si++) {
+        if (float(si) < u_gCount) {
+          float p0 = u_gPos[si - 1], p1 = u_gPos[si];
+          float k = clamp((gt - p0) / max(p1 - p0, 0.0001), 0.0, 1.0);
+          if (gt >= p0) gSample = mix(u_gCols[si - 1], u_gCols[si], k);
+        }
+      }
+    }
+    vec3 fillCol = u_fillGrad > 0.5 ? gSample.rgb : u_tintColor;
+    float effA = u_fillGrad > 0.5 ? (u_tintAlpha * gSample.a) : u_tintAlpha;
+    bl = mix(bl, fillCol, effA);
+  }
+  float depthPx = max(2.0, min(halfS.x, halfS.y) * clamp(u_opacity, 0.01, 1.0));
+  float sigma = max(depthPx * 0.35, 1.0);
+  vec2 edge = halfS - abs(lp);
+  float gx = gaussCdf(edge.x, sigma) * smoothstep(0.0, max(depthPx * 0.15, 1.0), edge.x);
+  float gy = gaussCdf(edge.y, sigma) * smoothstep(0.0, max(depthPx * 0.15, 1.0), edge.y);
+  float m = pow(clamp(gx * gy, 0.0, 1.0), mix(2.4, 0.45, clamp(u_falloff, 0.0, 1.0)));
   gl_FragColor = vec4(mix(bg, bl, m), 1.0);
 }`;
 
 const GLASS_FS = `precision highp float;
-uniform sampler2D u_bg; uniform sampler2D u_blur;
-uniform vec2 u_res; uniform vec2 u_center; uniform vec2 u_size;
-uniform float u_r; uniform float u_smooth;
-uniform vec3 u_tintColor; uniform float u_tintAlpha;
-uniform float u_depthRatio; uniform float u_maxDepth; uniform float u_slopePow; uniform float u_slopeGain;
-uniform float u_thick; uniform float u_iorCenter; uniform float u_iorSpread;
-uniform vec2 u_lightDir;
-uniform float u_lightIntensity; uniform float u_bevelIntensity; uniform float u_bevelWidth;
-uniform float u_rimFloor; uniform float u_backGlow;
+uniform sampler2D u_bg; uniform sampler2D u_blur; uniform sampler2D u_mask;
+uniform vec2 u_res; uniform vec3 u_cam; uniform vec2 u_center; uniform vec2 u_size;
+uniform float u_r; uniform float u_smooth; uniform float u_rot; uniform float u_shapeKind; uniform float u_layerOp; uniform float u_glassOn;
+uniform vec4 u_geom; uniform vec4 u_curve;
+uniform vec3 u_tintColor; uniform vec3 u_tintColor2; uniform float u_tintAlpha; uniform float u_fillGrad; uniform float u_gradAngle; uniform vec2 u_gradStops; uniform vec2 u_gradCenter; uniform float u_gradAspect; uniform vec4 u_gCols[6]; uniform float u_gPos[6]; uniform float u_gCount; uniform float u_polyN; uniform float u_starRatio;
+uniform vec3 u_strokeColor; uniform float u_strokeAlpha; uniform float u_strokeW; uniform float u_strokePos;
 uniform float u_uCol; uniform float u_uAlpha; uniform float u_uX; uniform float u_uY; uniform float u_uBlur; uniform float u_uSpread;
 uniform float u_lCol; uniform float u_lAlpha; uniform float u_lX; uniform float u_lY; uniform float u_lBlur; uniform float u_lSpread;
-uniform float u_whiteRim; uniform float u_whiteRimWidth; uniform float u_whiteRimSpread;
 uniform float u_blackRim; uniform float u_blackRimWidth; uniform float u_blackRimSpread;
-uniform float u_prismTint;
-uniform float u_figmaMode; uniform float u_figmaLightAngle; uniform float u_figmaLightIntensity;
-uniform float u_figmaRefraction; uniform float u_figmaDepth; uniform float u_figmaDispersion;
-uniform float u_figmaSplay;
+uniform float u_ublurLightAngle; uniform float u_ublurLightIntensity;
+uniform float u_ublurRefraction; uniform float u_ublurDepth; uniform float u_ublurDispersion; uniform float u_ublurSplay;
 uniform float u_shY; uniform float u_shBlur; uniform float u_shSpread; uniform float u_shAlpha;
 varying vec2 vUv;
 
-float smin2(float a, float b, float k){
-  float h = max(k - abs(a - b), 0.0) / max(k, 0.001);
-  return min(a, b) - h * h * k * 0.25;
+float sdSquircle(vec2 pos, vec2 size, vec4 geom, vec4 curve){
+  vec2 q = min(pos, size - pos);
+  float u = min(q.x, q.y);
+  float v = max(q.x, q.y);
+  float r = geom.x, p = geom.y;
+  if (p <= 0.0 || v >= p) return -u;
+  if ((r - v) >= (r - u) * curve.z) return length(vec2(r - v, r - u)) - r;
+  float x0 = geom.z, y0 = geom.w, c1 = curve.x, c2 = curve.y;
+  float t = clamp((p - v) / max(p - x0, 0.0001), 0.0, 1.0);
+  for (int i = 0; i < 3; i++) {
+    float mt = 1.0 - t;
+    float bx = mt*mt*mt*p + 3.0*mt*mt*t*c1 + 3.0*mt*t*t*c2 + t*t*t*x0;
+    float by = t*t*t*y0;
+    float dx = 3.0*mt*mt*(c1 - p) + 6.0*mt*t*(c2 - c1) + 3.0*t*t*(x0 - c2);
+    float dy = 3.0*t*t*y0;
+    float ddx = 6.0*mt*(c2 - 2.0*c1 + p) + 6.0*t*(x0 - 2.0*c2 + c1);
+    float ddy = 6.0*t*y0;
+    float rx = bx - v, ry = by - u;
+    float f = rx * dx + ry * dy;
+    float df = dx * dx + dy * dy + rx * ddx + ry * ddy;
+    if (df > 0.00001) t = clamp(t - f / df, 0.0, 1.0);
+  }
+  float mt = 1.0 - t;
+  float bx = mt*mt*mt*p + 3.0*mt*mt*t*c1 + 3.0*mt*t*t*c2 + t*t*t*x0;
+  float by = t*t*t*y0;
+  float dx = 3.0*mt*mt*(c1 - p) + 6.0*mt*t*(c2 - c1) + 3.0*t*t*(x0 - c2);
+  float dy = 3.0*t*t*y0;
+  float d = length(vec2(v - bx, u - by));
+  return (-(v - bx) * dy + (u - by) * dx >= 0.0) ? d : -d;
 }
 float sdRoundRect(vec2 p, vec2 b, float r){
   vec2 q = abs(p) - b + r;
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 }
-vec2 gradNoCrease(vec2 p, vec2 b, float k){
-  float invK = 0.5 / max(k, 0.001);
-  float ax = p.x + b.x, bx = b.x - p.x;
-  float ay = p.y + b.y, by = b.y - p.y;
-  float dx = smin2(ax, bx, k), dy = smin2(ay, by, k);
-  float wx = clamp(0.5 + (bx - ax) * invK, 0.0, 1.0);
-  float wy = clamp(0.5 + (by - ay) * invK, 0.0, 1.0);
-  float wxy = clamp(0.5 + (dy - dx) * invK, 0.0, 1.0);
-  return vec2(-wxy * (2.0 * wx - 1.0), -(1.0 - wxy) * (2.0 * wy - 1.0));
+float sdDirectPoly(vec2 lp, float N, vec2 outerXY, float innerRatio, float rC, int isStar){
+  float total = isStar == 1 ? N * 2.0 : N;
+  float stepA = 6.2831853 / total;
+  float dMin = 1e20;
+  float sgn = 1.0;
+  vec2 prev = vec2(0.0, -outerXY.y);
+  for (int i = 1; i <= 48; i++) {
+    if (float(i) > total) break;
+    float a = float(i) * stepA;
+    float rr = (isStar == 1 && mod(float(i), 2.0) > 0.5) ? innerRatio : 1.0;
+    vec2 cur = vec2(sin(a), -cos(a)) * outerXY * rr;
+    vec2 e = cur - prev;
+    vec2 w = lp - prev;
+    float h = clamp(dot(w, e) / max(dot(e, e), 0.0001), 0.0, 1.0);
+    vec2 b = w - e * h;
+    dMin = min(dMin, dot(b, b));
+    bvec3 c = bvec3(lp.y >= prev.y, lp.y < cur.y, e.x * w.y > e.y * w.x);
+    if (all(c) || all(not(c))) sgn = -sgn;
+    prev = cur;
+  }
+  return sgn * sqrt(dMin) - rC;
+}
+float sdShape(vec2 lp, vec2 halfS, vec4 geom, vec4 curve){
+  if (u_shapeKind < 0.5) return sdSquircle(lp + halfS, halfS * 2.0, geom, curve);
+  if (u_shapeKind < 1.5) {
+    vec2 q = lp / max(halfS, vec2(1.0));
+    float k0 = length(q), k1 = length(q / max(halfS, vec2(1.0)));
+    return k0 * (k0 - 1.0) / max(k1, 0.0001);
+  }
+  if (u_shapeKind < 2.5) {
+    float N = max(3.0, floor(u_polyN + 0.5));
+    float mMin = max(min(halfS.x, halfS.y), 1.0);
+    float rC = clamp(u_r, 0.0, mMin * 0.55);
+    vec2 outerXY = max(vec2(2.0), halfS * 0.98 - vec2(rC));
+    vec2 p = lp;
+    if (N == 3.0) {
+      outerXY = vec2(outerXY.x * 1.1547, outerXY.y * 1.3333);
+      p.y -= outerXY.y * 0.25;
+    }
+    return sdDirectPoly(p, N, outerXY, 1.0, rC, 0);
+  }
+  if (u_shapeKind < 3.5) {
+    float N = max(3.0, floor(u_polyN + 0.5));
+    float mMin = max(min(halfS.x, halfS.y), 1.0);
+    float rC = clamp(u_r, 0.0, mMin * 0.25);
+    vec2 outerXY = max(vec2(2.0), halfS * 0.96 - vec2(rC));
+    return sdDirectPoly(lp, N, outerXY, clamp(u_starRatio, 0.15, 0.95), rC, 1);
+  }
+  // Custom drawn Pen/Pencil path sampled from smooth mask texture (0.5 = edge)
+  vec2 muv = clamp((lp + halfS) / max(halfS * 2.0, vec2(1.0)), 0.0, 1.0);
+  muv.y = 1.0 - muv.y;
+  float v = texture2D(u_mask, muv).r;
+  return (0.5 - v) * min(halfS.x, halfS.y) * 0.42;
 }
 void main(){
-  vec2 px = vec2(vUv.x * u_res.x, (1.0 - vUv.y) * u_res.y);
-  vec2 lp = px - u_center;
+  vec2 sp = vec2(vUv.x * u_res.x, (1.0 - vUv.y) * u_res.y);
+  vec2 px = (sp - u_res * 0.5) / u_cam.z + u_cam.xy;
+  vec2 rawLp = px - u_center;
+  float cs = cos(-u_rot), sn = sin(-u_rot);
+  vec2 lp = vec2(rawLp.x * cs - rawLp.y * sn, rawLp.x * sn + rawLp.y * cs);
   vec2 halfS = u_size * 0.5;
   float maxR = min(halfS.x, halfS.y);
-  float rEff = clamp(u_r * (1.0 + u_smooth * 0.14), 0.0, maxR);
-  float dist = sdRoundRect(lp, halfS, rEff);
+  float rEff = clamp(u_r, 0.0, maxR);
+  float dist = sdShape(lp, halfS, u_geom, u_curve);
   vec3 bg = texture2D(u_bg, vUv).rgb;
   float sDist = sdRoundRect(lp - vec2(0.0, u_shY), halfS + vec2(u_shSpread), max(0.0, rEff + u_shSpread));
   float sh = (1.0 - smoothstep(-u_shBlur * 0.1, max(u_shBlur, 1.0), sDist)) * u_shAlpha;
-  vec3 outCol = bg * (1.0 - sh);
-  float m = 1.0 - smoothstep(-0.7, 0.7, dist);
+  vec3 outCol = bg * (1.0 - sh * u_layerOp);
+  float aa = 0.7 / max(u_cam.z, 0.05);
+  float m = (1.0 - smoothstep(-aa, aa, dist)) * u_layerOp;
   if (m > 0.001) {
-    bool isFigma = (u_figmaMode > 0.5);
     float halfMin = min(u_size.x, u_size.y) * 0.5;
-    float depth = isFigma
-      ? max(2.0, halfMin * clamp(u_figmaDepth / 100.0, 0.0, 1.0))
-      : clamp(halfMin * u_depthRatio, 2.0, min(halfMin, u_maxDepth));
+    float depth = max(2.0, halfMin * clamp(u_ublurDepth / 100.0, 0.0, 1.0));
     vec2 colUV = vUv;
     vec3 col;
-    if (-dist >= depth) {
-      col = mix(texture2D(u_blur, colUV).rgb, u_tintColor, u_tintAlpha);
-    } else if (isFigma) {
+    vec2 nuv = (lp - u_gradCenter * u_size) / max(u_size, vec2(1.0));
+    float ga = u_gradAngle * 0.0174532925;
+    vec2 gDir = vec2(sin(ga), -cos(ga));
+    float gt = 0.0;
+    vec2 rn = vec2(nuv.x * cos(ga) + nuv.y * sin(ga), -nuv.x * sin(ga) + nuv.y * cos(ga));
+    rn.x /= max(u_gradAspect, 0.05);
+    if (u_fillGrad < 1.5) {
+      gt = dot(nuv, gDir) + 0.5;
+    } else if (u_fillGrad < 2.5) {
+      gt = length(rn * 2.0);
+    } else if (u_fillGrad < 3.5) {
+      float ag = atan(nuv.y, nuv.x) - ga;
+      gt = fract((ag + 3.14159265) / 6.2831853);
+    } else {
+      gt = (abs(rn.x) + abs(rn.y)) * 2.0;
+    }
+    float gs = clamp((gt - u_gradStops.x) / max(u_gradStops.y - u_gradStops.x, 0.001), 0.0, 1.0);
+    vec4 gSample = u_gCols[0];
+    if (u_gCount >= 2.0) {
+      gSample = u_gCols[0];
+      for (int si = 1; si < 6; si++) {
+        if (float(si) < u_gCount) {
+          float p0 = u_gPos[si - 1], p1 = u_gPos[si];
+          float k = clamp((gt - p0) / max(p1 - p0, 0.0001), 0.0, 1.0);
+          if (gt >= p0) gSample = mix(u_gCols[si - 1], u_gCols[si], k);
+        }
+      }
+    }
+    vec3 fillCol = u_fillGrad > 0.5 ? gSample.rgb : u_tintColor;
+    float effFillA = u_fillGrad > 0.5 ? (u_tintAlpha * gSample.a) : u_tintAlpha;
+    if (u_glassOn < 0.5) {
+      col = mix(bg, fillCol, effFillA);
+    } else if (-dist >= depth) {
+      col = mix(texture2D(u_blur, colUV).rgb, fillCol, effFillA);
+    } else {
+      float fSplay = clamp(u_ublurSplay, 0.0, 1.0);
+      float fRefr = clamp(u_ublurRefraction, 0.0, 1.0);
+      float fDisp = clamp(u_ublurDispersion, 0.0, 1.0);
       float u = clamp(-dist / depth, 0.0, 1.0);
-      float fSplay = clamp(u_figmaSplay, 0.0, 1.0);
-      float fRefr = clamp(u_figmaRefraction, 0.0, 1.0);
-      float fDisp = clamp(u_figmaDispersion, 0.0, 1.0);
-      vec2 spine = clamp(lp, -(halfS - vec2(halfMin)), halfS - vec2(halfMin));
-      vec2 radVec = lp - spine;
-      float radLen = length(radVec);
-      vec2 n2 = radLen > 0.0001 ? radVec / radLen : vec2(0.0, -1.0);
-      float rimCurve = pow(1.0 - u, mix(3.5, 1.5, fSplay));
+      vec2 n2;
+      vec2 refrN;
+      if (u_shapeKind < 0.5) {
+        vec2 spine = clamp(lp, -(halfS - vec2(halfMin)), halfS - vec2(halfMin));
+        vec2 radVec = lp - spine;
+        float radLen = length(radVec);
+        n2 = radLen > 0.0001 ? radVec / radLen : vec2(0.0, -1.0);
+        refrN = n2;
+      } else {
+        float eps = 1.25;
+        float gx = sdShape(lp + vec2(eps, 0.0), halfS, u_geom, u_curve) - sdShape(lp - vec2(eps, 0.0), halfS, u_geom, u_curve);
+        float gy = sdShape(lp + vec2(0.0, eps), halfS, u_geom, u_curve) - sdShape(lp - vec2(0.0, eps), halfS, u_geom, u_curve);
+        float gl2 = length(vec2(gx, gy));
+        n2 = gl2 > 0.0001 ? vec2(gx, gy) / gl2 : vec2(0.0, -1.0);
+        float lpl = length(lp);
+        refrN = lpl > 0.0001 ? lp / lpl : n2;
+      }
+      // Rotate normals back into world space — IDENTICAL bending, depth & dispersion formula for ALL shapes!
+      float rcs = cos(u_rot), rsn = sin(u_rot);
+      vec2 wn2 = vec2(n2.x * rcs - n2.y * rsn, n2.x * rsn + n2.y * rcs);
+      vec2 wRefrN = vec2(refrN.x * rcs - refrN.y * rsn, refrN.x * rsn + refrN.y * rcs);
+      float flatGate = 1.0 - smoothstep(0.0, mix(0.45, 0.85, fSplay), u);
+      float rimCurve = pow(1.0 - u, mix(3.5, 1.5, fSplay)) * flatGate;
       float dispPx = rimCurve * depth * 1.03 * fRefr;
-      vec2 uvOff = vec2(-n2.x / u_res.x, n2.y / u_res.y) * dispPx;
+      vec2 uvOff = vec2(-wRefrN.x / u_res.x, wRefrN.y / u_res.y) * (dispPx * u_cam.z);
       if (fDisp < 0.001) {
         col = texture2D(u_blur, clamp(colUV + uvOff, 0.001, 0.999)).rgb;
       } else {
@@ -816,45 +1256,15 @@ void main(){
         vec3 r6 = texture2D(u_blur, clamp(colUV + uvOff * (1.0 + kD * 1.000), 0.001, 0.999)).rgb;
         col = (r0*vec3(0.42,0.04,0.0)+r1*vec3(0.34,0.16,0.0)+r2*vec3(0.20,0.28,0.0)+r3*vec3(0.0,0.36,0.10)+r4*vec3(0.0,0.16,0.30)+r5*vec3(0.0,0.0,0.38)+r6*vec3(0.04,0.0,0.22));
       }
-      col = mix(col, u_tintColor, u_tintAlpha);
-      float laRad = (u_figmaLightAngle - 90.0) * 0.0174532925;
+      col = mix(col, fillCol, u_tintAlpha);
+      float laRad = (u_ublurLightAngle - 90.0) * 0.0174532925;
       vec2 lDir = vec2(cos(laRad), sin(laRad));
-      float dL = dot(n2, lDir);
+      float dL = dot(wn2, lDir);
       float key = pow(max(0.0, dL), mix(3.2, 1.3, fSplay));
       float opp = pow(max(0.0, -dL), mix(3.2, 1.3, fSplay)) * 0.90;
-      float rimLine = 1.0 - smoothstep(0.0, 2.0, -dist);
-      float fSpec = (rimLine * (0.06 + 0.55 * (key + opp)) + fSplay * rimCurve * 0.14 * (key + opp)) * u_figmaLightIntensity;
+      float rimLine = 1.0 - smoothstep(0.0, 2.0 / max(u_cam.z, 0.1), -dist);
+      float fSpec = (rimLine * (0.06 + 0.55 * (key + opp)) + fSplay * rimCurve * 0.14 * (key + opp)) * u_ublurLightIntensity;
       col += vec3(fSpec);
-    } else {
-      float u = clamp(-dist / depth, 0.0, 1.0);
-      vec2 grad = gradNoCrease(lp, halfS, max(depth * 1.5, 4.0));
-      float glen = length(grad);
-      vec2 n2 = glen > 0.0001 ? grad / glen : vec2(0.0, -1.0);
-      float rInv = pow(1.0 - u, u_slopePow);
-      float nz = sqrt(max(1.0 - min(rInv * rInv, 0.94) * 0.88, 0.08));
-      vec3 N = normalize(vec3(n2 * rInv * u_slopeGain, nz));
-      vec3 I = vec3(0.0, 0.0, -1.0);
-      vec2 scale = vec2(1.0 / u_res.x, -1.0 / u_res.y) * u_thick;
-      vec3 r0 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter - u_iorSpread*0.500)).xy * scale, 0.001, 0.999)).rgb;
-      vec3 r1 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter - u_iorSpread*0.333)).xy * scale, 0.001, 0.999)).rgb;
-      vec3 r2 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter - u_iorSpread*0.167)).xy * scale, 0.001, 0.999)).rgb;
-      vec3 r3 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter)).xy * scale, 0.001, 0.999)).rgb;
-      vec3 r4 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter + u_iorSpread*0.167)).xy * scale, 0.001, 0.999)).rgb;
-      vec3 r5 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter + u_iorSpread*0.333)).xy * scale, 0.001, 0.999)).rgb;
-      vec3 r6 = texture2D(u_blur, clamp(colUV + refract(I, N, 1.0/(u_iorCenter + u_iorSpread*0.500)).xy * scale, 0.001, 0.999)).rgb;
-      col = (r0*vec3(0.42,0.04,0.0)+r1*vec3(0.34,0.16,0.0)+r2*vec3(0.20,0.28,0.0)+r3*vec3(0.0,0.36,0.10)+r4*vec3(0.0,0.16,0.30)+r5*vec3(0.0,0.0,0.38)+r6*vec3(0.04,0.0,0.22));
-      col = mix(col, u_tintColor, u_tintAlpha);
-      vec2 nDir = normalize(n2 + vec2(1e-5));
-      vec2 lDir = normalize(u_lightDir + vec2(1e-5));
-      float dL = dot(nDir, lDir);
-      float rimAng = abs(dL);
-      float wRim = (1.0 - smoothstep(0.0, max(u_whiteRimWidth, 0.2), abs(dist + u_whiteRimWidth * 0.5))) * u_whiteRim;
-      float wT = clamp(1.0 - (1.0 - rimAng) / max(u_whiteRimSpread, 0.001), 0.0, 1.0);
-      float wArc = wT * wT * (3.0 - 2.0 * wT);
-      float dirGain = dL >= 0.0 ? 1.0 : u_backGlow;
-      float wBias = mix(u_rimFloor, 1.0, wArc) * dirGain * u_lightIntensity;
-      float bevel = (1.0 - smoothstep(0.0, max(u_whiteRimWidth * u_bevelWidth, 1.5), -dist)) * (u_bevelIntensity * wArc * u_whiteRim * dirGain * u_lightIntensity);
-      col += vec3(1.0 + u_prismTint * n2.x, 1.0, 1.0 - u_prismTint * n2.x) * ((wRim * wBias) + bevel);
     }
     if (u_uAlpha > 0.001) {
       float sdU = sdRoundRect(lp - vec2(u_uX, u_uY), halfS - vec2(u_uSpread), max(0.0, rEff - u_uSpread));
@@ -868,6 +1278,12 @@ void main(){
     }
     col = clamp(max(vec3(0.0), col), 0.0, 1.0);
     outCol = mix(outCol, col, m);
+  }
+  if (u_strokeAlpha > 0.001 && u_strokeW > 0.05) {
+    float sw = u_strokeW;
+    float sCenter = u_strokePos < 0.5 ? -sw * 0.5 : (u_strokePos < 1.5 ? 0.0 : sw * 0.5);
+    float sm = 1.0 - smoothstep(sw * 0.5 - aa, sw * 0.5 + aa, abs(dist - sCenter));
+    outCol = mix(outCol, u_strokeColor, clamp(sm * u_strokeAlpha * u_layerOp, 0.0, 1.0));
   }
   float bDist = abs(dist - u_blackRimWidth * 0.25);
   float bCore = 1.0 - smoothstep(0.0, max(u_blackRimWidth, 0.2), bDist);
@@ -889,45 +1305,75 @@ function link(fs) {
   gl.linkProgram(p);
   return p;
 }
-const copyProg = link(COPY_FS), blurProg = link(BLUR_FS), lbProg = link(LB_FS), glassProg = link(GLASS_FS);
+const copyProg = link(COPY_FS), bgProg = link(BG_FS), kwDownProg = link(KW_DOWN_FS), kwUpProg = link(KW_UP_FS), lbProg = link(LB_FS), glassProg = link(GLASS_FS);
+const uCache = new Map(), aCache = new Map();
+const getU = (prog, name) => {
+  const k = prog._id + ':' + name;
+  let loc = uCache.get(k);
+  if (loc === undefined) { loc = gl.getUniformLocation(prog, name); uCache.set(k, loc); }
+  return loc;
+};
+[copyProg, bgProg, kwDownProg, kwUpProg, lbProg, glassProg].forEach((p, i) => p._id = i);
 const quad = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, quad);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
 function bindQuad(prog) {
-  const loc = gl.getAttribLocation(prog, 'p');
+  let loc = aCache.get(prog._id);
+  if (loc === undefined) { loc = gl.getAttribLocation(prog, 'p'); aCache.set(prog._id, loc); }
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 }
 
-function runBlurPass(srcTex, rad) {
-  gl.useProgram(blurProg); bindQuad(blurProg);
-  const uTex = gl.getUniformLocation(blurProg, 'u_tex');
-  const uDir = gl.getUniformLocation(blurProg, 'u_dir');
-  const uRad = gl.getUniformLocation(blurProg, 'u_rad');
-  gl.viewport(0, 0, W, H);
+function runBlurPass(srcTex, worldRad) {
+  const rad = worldRad * view.zoom * dpr;
+  if (rad < 0.35) return srcTex;
+  // Pick pyramid depth based on screen-space radius (1..4 levels)
+  const depth = rad < 3.5 ? 1 : (rad < 10 ? 2 : (rad < 24 ? 3 : 4));
+  const off = Math.min(1.0, Math.max(0.5, rad / (depth * 10)));
   gl.activeTexture(gl.TEXTURE0);
-  gl.uniform1i(uTex, 0);
-  const iters = Math.max(1, Math.min(8, Math.ceil(rad / 4.5)));
-  gl.uniform1f(uRad, rad / Math.sqrt(iters));
-  let cur = srcTex;
-  for (let it = 0; it < iters; it++) {
-    gl.bindFramebuffer(gl.FRAMEBUFFER, blurFboA);
+  gl.useProgram(kwDownProg); bindQuad(kwDownProg);
+  gl.uniform1i(getU(kwDownProg, 'u_tex'), 0);
+  let cur = srcTex, cw = bufW, ch = bufH;
+  for (let i = 0; i < depth; i++) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, kwFbo[i]);
+    gl.viewport(0, 0, kwW[i], kwH[i]);
     gl.bindTexture(gl.TEXTURE_2D, cur);
-    gl.uniform2f(uDir, 1.0 / W, 0.0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, blurFboB);
-    gl.bindTexture(gl.TEXTURE_2D, blurTexA);
-    gl.uniform2f(uDir, 0.0, 1.0 / H); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    cur = blurTexB;
+    gl.uniform2f(getU(kwDownProg, 'u_hp'), off / cw, off / ch);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    cur = kwTex[i]; cw = kwW[i]; ch = kwH[i];
   }
-  return blurTexB;
+  if (depth > 1) {
+    gl.useProgram(kwUpProg); bindQuad(kwUpProg);
+    gl.uniform1i(getU(kwUpProg, 'u_tex'), 0);
+    for (let i = depth - 2; i >= 0; i--) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, kwFbo[i]);
+      gl.viewport(0, 0, kwW[i], kwH[i]);
+      gl.bindTexture(gl.TEXTURE_2D, cur);
+      gl.uniform2f(getU(kwUpProg, 'u_hp'), (0.5 * off) / cw, (0.5 * off) / ch);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      cur = kwTex[i]; cw = kwW[i]; ch = kwH[i];
+    }
+  }
+  return kwTex[0];
 }
 
+let rafPending = false;
 function render() {
-  // Seed ping-pong composite buffer with crisp backdrop
-  gl.bindFramebuffer(gl.FRAMEBUFFER, compFboA); gl.viewport(0, 0, W, H);
-  gl.useProgram(copyProg); bindQuad(copyProg);
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => { rafPending = false; renderNow(); });
+}
+
+function renderNow() {
+  resizeViewport();
+  // Seed ping-pong composite buffer with crisp zoom-aware backdrop
+  gl.bindFramebuffer(gl.FRAMEBUFFER, compFboA); gl.viewport(0, 0, bufW, bufH);
+  gl.useProgram(bgProg); bindQuad(bgProg);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bgTex);
-  gl.uniform1i(gl.getUniformLocation(copyProg, 'u_tex'), 0);
+  gl.uniform1i(getU(bgProg, 'u_bg'), 0);
+  gl.uniform2f(getU(bgProg, 'u_view'), viewW, viewH);
+  gl.uniform2f(getU(bgProg, 'u_world'), W, H);
+  gl.uniform3f(getU(bgProg, 'u_cam'), view.x, view.y, view.zoom);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
   let srcTex = compTexA, dstFbo = compFboB, dstTex = compTexB;
@@ -935,46 +1381,114 @@ function render() {
   for (const L of layers) {
     if (L.type === 'layerBlur') {
       const blTex = L.blur > 0.25 ? runBlurPass(srcTex, L.blur * 0.65) : srcTex;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo); gl.viewport(0, 0, W, H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo); gl.viewport(0, 0, bufW, bufH);
       gl.useProgram(lbProg); bindQuad(lbProg);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, blTex);
-      const U = n => gl.getUniformLocation(lbProg, n);
+      const U = n => getU(lbProg, n);
       gl.uniform1i(U('u_bg'), 0); gl.uniform1i(U('u_blur'), 1);
-      gl.uniform2f(U('u_res'), W, H);
+      gl.uniform2f(U('u_res'), viewW, viewH);
+      gl.uniform3f(U('u_cam'), view.x, view.y, view.zoom);
       gl.uniform2f(U('u_center'), L.x, L.y);
       gl.uniform2f(U('u_size'), L.w, L.h);
-      gl.uniform1f(U('u_r'), L.r); gl.uniform1f(U('u_smooth'), L.smooth ?? 0.6);
       gl.uniform1f(U('u_opacity'), L.opacity ?? 1.0);
       gl.uniform1f(U('u_falloff'), L.falloff ?? 0.85);
+      const hexRgb = h => { const s = (h||'#ffffff').replace('#',''); return [parseInt(s.slice(0,2),16)/255||0, parseInt(s.slice(2,4),16)/255||0, parseInt(s.slice(4,6),16)/255||0]; };
+      const [tr, tg, tb] = hexRgb(L.tintColor || '#d9d9d9');
+      gl.uniform3f(U('u_tintColor'), tr, tg, tb);
+      gl.uniform1f(U('u_tintAlpha'), L.tintAlpha || 0);
+      const ftMap = { solid:0, linear:1, radial:2, angular:3, diamond:4 };
+      gl.uniform1f(U('u_fillGrad'), ftMap[L.fillType || 'solid'] ?? 0);
+      gl.uniform1f(U('u_gradAngle'), L.gradAngle ?? 180);
+      gl.uniform2f(U('u_gradCenter'), L.gradCx || 0, L.gradCy || 0);
+      gl.uniform1f(U('u_gradAspect'), L.gradAspect ?? 1.0);
+      const stops = ensureStops(L);
+      const sorted = [...stops].sort((a, b) => a.pos - b.pos).slice(0, 6);
+      const colArr = new Float32Array(24), posArr = new Float32Array(6);
+      sorted.forEach((st, i) => {
+        const [cr, cg, cb] = hexRgb(st.color);
+        colArr[i*4] = cr; colArr[i*4+1] = cg; colArr[i*4+2] = cb; colArr[i*4+3] = st.alpha ?? 1;
+        posArr[i] = st.pos / 100.0;
+      });
+      gl.uniform4fv(U('u_gCols[0]'), colArr);
+      gl.uniform1fv(U('u_gPos[0]'), posArr);
+      gl.uniform1f(U('u_gCount'), sorted.length);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    } else if (L.type === 'text') {
+      // Crisp text layer rendered via reusable 2D canvas -> WebGL texture
+      const tTex = getTextTex(L);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo); gl.viewport(0, 0, bufW, bufH);
+      gl.useProgram(copyProg); bindQuad(copyProg);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
+      gl.uniform1i(getU(copyProg, 'u_tex'), 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindTexture(gl.TEXTURE_2D, tTex);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disable(gl.BLEND);
     } else {
-      const frost = L.figmaMode ? ((L.figmaFrost ?? 0) * 0.24) : L.frost;
+      const glassOn = L.glassOn !== false;
+      const frost = glassOn ? (L.ublurFrost ?? 0) * 0.24 : 0;
       const blTex = frost > 0.25 ? runBlurPass(srcTex, frost) : srcTex;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo); gl.viewport(0, 0, W, H);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dstFbo); gl.viewport(0, 0, bufW, bufH);
       gl.useProgram(glassProg); bindQuad(glassProg);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, blTex);
-      const U = n => gl.getUniformLocation(glassProg, n);
-      gl.uniform1i(U('u_bg'), 0); gl.uniform1i(U('u_blur'), 1);
-      gl.uniform2f(U('u_res'), W, H);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, L.shapeKind === 'path' ? getMaskTex(L) : defaultMaskTex);
+      const U = n => getU(glassProg, n);
+      gl.uniform1i(U('u_bg'), 0); gl.uniform1i(U('u_blur'), 1); gl.uniform1i(U('u_mask'), 2);
+      gl.uniform2f(U('u_res'), viewW, viewH);
+      gl.uniform3f(U('u_cam'), view.x, view.y, view.zoom);
       gl.uniform2f(U('u_center'), L.x, L.y);
       gl.uniform2f(U('u_size'), L.w, L.h);
       gl.uniform1f(U('u_r'), L.r); gl.uniform1f(U('u_smooth'), L.smooth ?? 0.6);
-      const hx = (L.tintColor || '#ffffff').replace('#', '');
-      const tr = parseInt(hx.slice(0,2), 16)/255, tg = parseInt(hx.slice(2,4), 16)/255, tb = parseInt(hx.slice(4,6), 16)/255;
-      gl.uniform3f(U('u_tintColor'), isNaN(tr)?1:tr, isNaN(tg)?1:tg, isNaN(tb)?1:tb);
+      gl.uniform1f(U('u_rot'), (L.rot || 0) * Math.PI / 180);
+      const skMap = { rect:0, ellipse:1, polygon:2, star:3, path:4 };
+      gl.uniform1f(U('u_shapeKind'), skMap[L.shapeKind || 'rect'] ?? 0);
+      gl.uniform1f(U('u_layerOp'), L.layerOp ?? 1.0);
+      gl.uniform1f(U('u_glassOn'), glassOn ? 1.0 : 0.0);
+      {
+        const maxR = Math.max(0, Math.min(L.w, L.h) * 0.5);
+        const r = Math.max(0, Math.min(L.r, maxR));
+        let s = Math.max(0, Math.min(L.smooth ?? 0.6, 2));
+        if ((1 + s) * r > maxR && r > 1e-4) s = Math.max(0, maxR / r - 1);
+        const p = (1 + s) * r, th = (Math.PI / 4) * Math.min(s, 1.0);
+        const x0 = r * (1 - Math.sin(th)), y0 = r * (1 - Math.cos(th)), tt = Math.tan(th);
+        const xt = th > 1e-5 ? x0 + y0 / tt : r;
+        const c1 = p - (2 / 3) * (p - Math.min(xt, p));
+        gl.uniform4f(U('u_geom'), r, p, x0, y0);
+        gl.uniform4f(U('u_curve'), c1, xt, tt, 0);
+      }
+      const hexRgb = h => { const s = (h||'#ffffff').replace('#',''); return [parseInt(s.slice(0,2),16)/255||0, parseInt(s.slice(2,4),16)/255||0, parseInt(s.slice(4,6),16)/255||0]; };
+      const [tr, tg, tb] = hexRgb(L.tintColor || '#ffffff');
+      const [t2r, t2g, t2b] = hexRgb(L.tintColor2 || '#737373');
+      gl.uniform3f(U('u_tintColor'), tr, tg, tb);
+      gl.uniform3f(U('u_tintColor2'), t2r, t2g, t2b);
+      const ftMap = { solid:0, linear:1, radial:2, angular:3, diamond:4 };
+      gl.uniform1f(U('u_fillGrad'), ftMap[L.fillType || 'solid'] ?? 0);
+      gl.uniform1f(U('u_gradAngle'), L.gradAngle ?? 180);
+      gl.uniform2f(U('u_gradStops'), (L.gradS0 ?? 0) / 100.0, (L.gradS1 ?? 100) / 100.0);
+      gl.uniform2f(U('u_gradCenter'), L.gradCx || 0, L.gradCy || 0);
+      gl.uniform1f(U('u_gradAspect'), L.gradAspect ?? 1.0);
+      const stops = ensureStops(L);
+      const sorted = [...stops].sort((a, b) => a.pos - b.pos).slice(0, 6);
+      const colArr = new Float32Array(24), posArr = new Float32Array(6);
+      sorted.forEach((st, i) => {
+        const [cr, cg, cb] = hexRgb(st.color);
+        colArr[i*4] = cr; colArr[i*4+1] = cg; colArr[i*4+2] = cb; colArr[i*4+3] = st.alpha ?? 1;
+        posArr[i] = st.pos / 100.0;
+      });
+      gl.uniform4fv(U('u_gCols[0]'), colArr);
+      gl.uniform1fv(U('u_gPos[0]'), posArr);
+      gl.uniform1f(U('u_gCount'), sorted.length);
+      gl.uniform1f(U('u_polyN'), L.polyCount ?? (L.shapeKind === 'star' ? 5 : 3));
+      gl.uniform1f(U('u_starRatio'), L.starRatio ?? 0.44);
       gl.uniform1f(U('u_tintAlpha'), L.tintAlpha || 0);
-      gl.uniform1f(U('u_depthRatio'), L.depthRatio); gl.uniform1f(U('u_maxDepth'), L.maxDepth);
-      gl.uniform1f(U('u_slopePow'), L.slopePow); gl.uniform1f(U('u_slopeGain'), L.slopeGain);
-      gl.uniform1f(U('u_thick'), L.thick); gl.uniform1f(U('u_iorCenter'), L.iorCenter); gl.uniform1f(U('u_iorSpread'), L.iorSpread);
-      const la = (((L.lightAngle ?? -53) - 90) * Math.PI) / 180;
-      gl.uniform2f(U('u_lightDir'), Math.cos(la), Math.sin(la));
-      gl.uniform1f(U('u_lightIntensity'), L.lightIntensity ?? 1.0);
-      gl.uniform1f(U('u_bevelIntensity'), L.bevelIntensity ?? 0.28);
-      gl.uniform1f(U('u_bevelWidth'), L.bevelWidth ?? 3.5);
-      gl.uniform1f(U('u_rimFloor'), L.rimFloor ?? 0.10);
-      gl.uniform1f(U('u_backGlow'), L.backGlow ?? 0.82);
+      const [sr, sg, sb] = hexRgb(L.strokeColor || '#ffffff');
+      gl.uniform3f(U('u_strokeColor'), sr, sg, sb);
+      gl.uniform1f(U('u_strokeAlpha'), L.strokeAlpha || 0);
+      gl.uniform1f(U('u_strokeW'), L.strokeW ?? 1);
+      gl.uniform1f(U('u_strokePos'), L.strokePos ?? 0);
       gl.uniform1f(U('u_uCol'), L.uMode === 'black' ? 0.0 : 1.0);
       gl.uniform1f(U('u_uAlpha'), L.uAlpha ?? 0);
       gl.uniform1f(U('u_uX'), L.uX ?? 0); gl.uniform1f(U('u_uY'), L.uY ?? 40);
@@ -983,18 +1497,14 @@ function render() {
       gl.uniform1f(U('u_lAlpha'), L.lAlpha ?? 0);
       gl.uniform1f(U('u_lX'), L.lX ?? 0); gl.uniform1f(U('u_lY'), L.lY ?? -40);
       gl.uniform1f(U('u_lBlur'), L.lBlur ?? 20); gl.uniform1f(U('u_lSpread'), L.lSpread ?? -40);
-      gl.uniform1f(U('u_whiteRim'), L.whiteRim); gl.uniform1f(U('u_whiteRimWidth'), L.whiteRimWidth);
-      gl.uniform1f(U('u_whiteRimSpread'), L.whiteRimSpread);
       gl.uniform1f(U('u_blackRim'), L.blackRim); gl.uniform1f(U('u_blackRimWidth'), L.blackRimWidth);
       gl.uniform1f(U('u_blackRimSpread'), L.blackRimSpread);
-      gl.uniform1f(U('u_prismTint'), L.prismTint);
-      gl.uniform1f(U('u_figmaMode'), L.figmaMode ? 1.0 : 0.0);
-      gl.uniform1f(U('u_figmaLightAngle'), L.figmaLightAngle ?? -45);
-      gl.uniform1f(U('u_figmaLightIntensity'), (L.figmaLightIntensity ?? 60) / 100.0);
-      gl.uniform1f(U('u_figmaRefraction'), (L.figmaRefraction ?? 100) / 100.0);
-      gl.uniform1f(U('u_figmaDepth'), L.figmaDepth ?? 100);
-      gl.uniform1f(U('u_figmaDispersion'), (L.figmaDispersion ?? 0) / 100.0);
-      gl.uniform1f(U('u_figmaSplay'), (L.figmaSplay ?? 0) / 100.0);
+      gl.uniform1f(U('u_ublurLightAngle'), L.ublurLightAngle ?? -45);
+      gl.uniform1f(U('u_ublurLightIntensity'), (L.ublurLightIntensity ?? 60) / 100.0);
+      gl.uniform1f(U('u_ublurRefraction'), (L.ublurRefraction ?? 100) / 100.0);
+      gl.uniform1f(U('u_ublurDepth'), L.ublurDepth ?? 100);
+      gl.uniform1f(U('u_ublurDispersion'), (L.ublurDispersion ?? 0) / 100.0);
+      gl.uniform1f(U('u_ublurSplay'), (L.ublurSplay ?? 0) / 100.0);
       gl.uniform1f(U('u_shY'), L.shadowY); gl.uniform1f(U('u_shBlur'), L.shadowBlur);
       gl.uniform1f(U('u_shSpread'), L.shadowSpread); gl.uniform1f(U('u_shAlpha'), L.shadowAlpha);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1006,17 +1516,18 @@ function render() {
     srcTex = nextSrc;
   }
 
-  // Present final composite to screen
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+  // Present final composite to screen (dithered in COPY_FS to prevent 8-bit display banding)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, bufW, bufH);
   gl.useProgram(copyProg); bindQuad(copyProg);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcTex);
-  gl.uniform1i(gl.getUniformLocation(copyProg, 'u_tex'), 0);
+  gl.uniform1i(getU(copyProg, 'u_tex'), 0);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
   const cur = getActive();
+  const zPct = Math.round(view.zoom * 100);
   document.getElementById('info').textContent = cur
-    ? `${cur.name} · ${Math.round(cur.w)}×${Math.round(cur.h)} · ${layers.length} layer${layers.length===1?'':'s'}`
-    : `${layers.length} layers`;
+    ? `${cur.name} · ${Math.round(cur.w)}×${Math.round(cur.h)} · ${zPct}%`
+    : `${zPct}% · ${layers.length} layers`;
   updateOverlay();
 }
 
@@ -1025,56 +1536,197 @@ function updateOverlay() {
   const badge = document.getElementById('selBadge');
   const cur = getActive();
   if (!cur) { box.style.display = 'none'; return; }
-  const wrapRect = canvas.parentElement.getBoundingClientRect();
-  const cRect = canvas.getBoundingClientRect();
-  if (!cRect.width || !cRect.height) return;
   box.style.display = 'block';
-  const sx = cRect.width / W, sy = cRect.height / H;
+  const [left, top] = worldToScreen(cur.x - cur.w * 0.5, cur.y - cur.h * 0.5);
   box.classList.toggle('lb-mode', cur.type === 'layerBlur');
-  box.style.left = `${(cRect.left - wrapRect.left) + (cur.x - cur.w * 0.5) * sx}px`;
-  box.style.top = `${(cRect.top - wrapRect.top) + (cur.y - cur.h * 0.5) * sy}px`;
-  box.style.width = `${cur.w * sx}px`;
-  box.style.height = `${cur.h * sy}px`;
-  badge.textContent = `${cur.type === 'layerBlur' ? 'Blur · ' : ''}${Math.round(cur.w)} × ${Math.round(cur.h)}`;
+  box.style.left = `${left}px`;
+  box.style.top = `${top}px`;
+  box.style.width = `${cur.w * view.zoom}px`;
+  box.style.height = `${cur.h * view.zoom}px`;
+  box.style.transform = `rotate(${cur.rot || 0}deg)`;
+  badge.textContent = (typeof rotateState !== 'undefined' && rotateState)
+    ? `${Math.round(cur.rot || 0)}°`
+    : (selectedIds.size > 1
+        ? `${selectedIds.size} selected · ${Math.round(cur.w)} × ${Math.round(cur.h)}`
+        : `${cur.type === 'layerBlur' ? 'Blur · ' : ''}${Math.round(cur.w)} × ${Math.round(cur.h)}`);
+  // uBlur-style interactive on-canvas parametric dots (Radius / Ratio / Count)
+  const dRad = document.getElementById('dotRadius');
+  const dRat = document.getElementById('dotRatio');
+  const dCnt = document.getElementById('dotCount');
+  dRad.style.display = 'none'; dRat.style.display = 'none'; dCnt.style.display = 'none';
+  if (cur.type === 'glass') {
+    const bw = cur.w * view.zoom, bh = cur.h * view.zoom;
+    const minDim = Math.min(bw, bh);
+    const sk = cur.shapeKind || 'rect';
+    if (sk === 'rect') {
+      const rOff = Math.max(10, Math.min(minDim * 0.42, (cur.r || 0) * view.zoom + 10));
+      dRad.style.left = `${rOff}px`; dRad.style.top = `${rOff}px`; dRad.style.display = 'block';
+    } else if (sk === 'polygon' || sk === 'star') {
+      const N = Math.max(3, cur.polyCount ?? (sk === 'star' ? 5 : 3));
+      const rad = minDim * 0.46;
+      const rIn = Math.max(0.18, 1 - (cur.r || 0) / Math.max(1, Math.min(cur.w, cur.h) * 0.5));
+      dRad.style.left = `${bw * 0.5}px`; dRad.style.top = `${bh * 0.5 - rad * rIn}px`; dRad.style.display = 'block';
+      const aNext = (2 * Math.PI) / N;
+      dCnt.style.left = `${bw * 0.5 + Math.sin(aNext) * rad}px`; dCnt.style.top = `${bh * 0.5 - Math.cos(aNext) * rad}px`; dCnt.style.display = 'block';
+      if (sk === 'star') {
+        const rat = cur.starRatio ?? 0.44;
+        const aMid = Math.PI / N;
+        dRat.style.left = `${bw * 0.5 + Math.sin(aMid) * rad * rat}px`; dRat.style.top = `${bh * 0.5 - Math.cos(aMid) * rad * rat}px`; dRat.style.display = 'block';
+      }
+    }
+  }
+  // On-canvas uBlur gradient guide bar & draggable stop handles (Linear / Radial / Angular / Diamond)
+  const gOv = document.getElementById('gradOverlay');
+  const gLine = document.getElementById('gradLine');
+  const gLineHit = document.getElementById('gradLineHit');
+  const gLinePerp = document.getElementById('gradLinePerp');
+  const gDot0 = document.getElementById('gDot0');
+  const gDot1 = document.getElementById('gDot1');
+  const gDotEll = document.getElementById('gDotEll');
+  if ((cur.type === 'glass' || cur.type === 'layerBlur') && (cur.fillType || 'solid') !== 'solid') {
+    const bw = cur.w * view.zoom, bh = cur.h * view.zoom;
+    const ft = cur.fillType;
+    const ga = (cur.gradAngle ?? 180) * Math.PI / 180;
+    const dx = Math.sin(ga), dy = -Math.cos(ga);
+    const s0 = (cur.gradS0 ?? 0) / 100, s1 = (cur.gradS1 ?? 100) / 100;
+    const cx = bw * (0.5 + (cur.gradCx || 0)), cy = bh * (0.5 + (cur.gradCy || 0));
+    let x0, y0, x1, y1;
+    if (ft === 'linear') {
+      const t0 = s0 - 0.5, t1 = s1 - 0.5;
+      x0 = cx + dx * bw * t0; y0 = cy + dy * bh * t0;
+      x1 = cx + dx * bw * t1; y1 = cy + dy * bh * t1;
+    } else {
+      x0 = cx + dx * bw * 0.5 * s0; y0 = cy + dy * bh * 0.5 * s0;
+      x1 = cx + dx * bw * 0.5 * s1; y1 = cy + dy * bh * 0.5 * s1;
+    }
+    const gMid = document.getElementById('gMidDots');
+    const stops = ensureStops(cur);
+    const sMin = Math.min(...stops.map(s => s.pos)) / 100;
+    const sMax = Math.max(...stops.map(s => s.pos)) / 100;
+    const ptAt = st => ft === 'linear'
+      ? [cx + dx * bw * (st - 0.5), cy + dy * bh * (st - 0.5)]
+      : [cx + dx * bw * 0.5 * st, cy + dy * bh * 0.5 * st];
+    const [lx0, ly0] = ptAt(ft === 'linear' ? sMin : Math.min(0, sMin));
+    const [lx1, ly1] = ptAt(sMax);
+    gOv.style.display = 'block';
+    gLine.setAttribute('x1', lx0); gLine.setAttribute('y1', ly0);
+    gLine.setAttribute('x2', lx1); gLine.setAttribute('y2', ly1);
+    gLineHit.setAttribute('x1', lx0); gLineHit.setAttribute('y1', ly0);
+    gLineHit.setAttribute('x2', lx1); gLineHit.setAttribute('y2', ly1);
+    const [sx0, sy0] = ptAt(s0), [sx1, sy1] = ptAt(s1);
+    gDot0.style.display = 'block'; gDot0.style.left = `${sx0}px`; gDot0.style.top = `${sy0}px`; gDot0.style.background = stops[0]?.color || cur.tintColor || '#d9d9d9';
+    gDot1.style.display = 'block'; gDot1.style.left = `${sx1}px`; gDot1.style.top = `${sy1}px`; gDot1.style.background = stops[stops.length - 1]?.color || cur.tintColor2 || '#737373';
+    gDot0.classList.toggle('active', activeStopIdx === 0);
+    gDot1.classList.toggle('active', activeStopIdx === stops.length - 1);
+    if (gMid) {
+      gMid.innerHTML = stops.slice(1, -1).map((s, k) => {
+        const idx = k + 1;
+        const [mx, my] = ptAt(s.pos / 100);
+        return `<div class="grad-dot ${activeStopIdx === idx ? 'active' : ''}" data-gm="${idx}" style="display:block;left:${mx}px;top:${my}px;background:${s.color}" title="Drag stop ${s.pos}%"></div>`;
+      }).join('');
+      gMid.querySelectorAll('[data-gm]').forEach(el => el.onpointerdown = ev => {
+        ev.stopPropagation();
+        const idx = Number(el.dataset.gm); activeStopIdx = idx;
+        el.setPointerCapture(ev.pointerId);
+        const move = mv => {
+          const [wx, wy] = getWorldPt(mv);
+          const rRot = -(cur.rot || 0) * Math.PI / 180;
+          const dxw = wx - cur.x, dyw = wy - cur.y;
+          const lx = dxw * Math.cos(rRot) - dyw * Math.sin(rRot);
+          const ly = dxw * Math.sin(rRot) + dyw * Math.cos(rRot);
+          const nx = lx / Math.max(1, cur.w * 0.5) - (cur.gradCx || 0) * 2;
+          const ny = ly / Math.max(1, cur.h * 0.5) - (cur.gradCy || 0) * 2;
+          const proj = (nx * dx + ny * dy) * 100;
+          stops[idx].pos = Math.round(Math.max(0, ft === 'linear' ? (proj * 0.5 + 50) : proj));
+          renderStopsUI(cur); updateOverlay(); render();
+        };
+        const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+        el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+        renderStopsUI(cur); updateOverlay();
+      });
+    }
+    if (ft === 'radial' || ft === 'diamond') {
+      const asp = cur.gradAspect ?? 1.0;
+      const px = Math.cos(ga), py = Math.sin(ga);
+      const ex = cx + px * bw * 0.5 * Math.max(0.05, s1) * asp;
+      const ey = cy + py * bh * 0.5 * Math.max(0.05, s1) * asp;
+      gLinePerp.style.display = 'none';
+      gDotEll.style.display = 'block'; gDotEll.style.left = `${ex}px`; gDotEll.style.top = `${ey}px`;
+    } else {
+      gLinePerp.style.display = 'none'; gDotEll.style.display = 'none';
+    }
+  } else {
+    gOv.style.display = 'none'; gLinePerp.style.display = 'none'; gDot0.style.display = 'none'; gDot1.style.display = 'none'; gDotEll.style.display = 'none';
+    const gMid = document.getElementById('gMidDots'); if (gMid) gMid.innerHTML = '';
+  }
 }
 
 function buildLayerList() {
   const el = document.getElementById('layerList');
-  // Show topmost layer first like Figma
-  el.innerHTML = [...layers].reverse().map(l => `
-    <div class="layer-item ${l.id === activeLayerId ? 'active' : ''}" data-lid="${l.id}">
+  const tagOf = l => l.type === 'layerBlur' ? 'blur' : (l.type === 'text' ? 'text' : (l.glassOn ? 'glass' : (l.shapeKind || 'shape')));
+  // Hierarchical file layer map (topmost layer first like uBlur; double-click name to rename)
+  el.innerHTML = [...layers].reverse().map((l, ri) => {
+    const z = layers.length - 1 - ri;
+    const safeName = String(l.name || 'Layer').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    return `
+    <div class="layer-item ${(l.id === activeLayerId || selectedIds.has(l.id)) ? 'active' : ''}" data-lid="${l.id}">
+      <span class="layer-z">#${z}</span>
       <span class="layer-ico ${l.type === 'layerBlur' ? 'lb' : ''}"></span>
-      <span class="layer-name">${l.name}</span>
+      <span class="layer-name" title="Double-click to rename">${safeName}</span>
+      ${l.groupId ? `<span class="layer-tag" style="background:rgba(12,140,233,0.28);color:#8fd0ff">${l.groupId}</span>` : ''}
+      <span class="layer-tag">${tagOf(l)}</span>
       <span class="layer-dim">${Math.round(l.w)}×${Math.round(l.h)}</span>
-    </div>`).join('');
-  el.querySelectorAll('.layer-item').forEach(row => row.onclick = () => {
-    activeLayerId = row.dataset.lid;
-    syncInspector();
-    render();
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.layer-item').forEach(row => {
+    const id = row.dataset.lid;
+    row.onclick = e => {
+      if (e.target.classList.contains('layer-rename')) return;
+      if (e.shiftKey) {
+        const next = new Set(selectedIds);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        setSelection([...next], id);
+      } else {
+        setSelection([id], id);
+      }
+      syncInspector();
+      render();
+    };
+    const nameEl = row.querySelector('.layer-name');
+    nameEl.ondblclick = e => {
+      e.stopPropagation();
+      const target = layers.find(l => l.id === id); if (!target) return;
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.className = 'layer-rename'; inp.value = target.name || '';
+      nameEl.replaceWith(inp); inp.focus(); inp.select();
+      let done = false;
+      const finish = commit => {
+        if (done) return; done = true;
+        if (commit && inp.value.trim()) { pushHistory(); target.name = inp.value.trim(); }
+        buildLayerList(); syncInspector(); render();
+      };
+      inp.onkeydown = ke => { if (ke.key === 'Enter') finish(true); else if (ke.key === 'Escape') finish(false); ke.stopPropagation(); };
+      inp.onblur = () => finish(true);
+    };
   });
 }
 
 function buildPopoverControls() {
   const st = getActive();
   if (!st || st.type !== 'glass') return;
-  const isF = !!st.figmaMode;
-  document.getElementById('modeFigma').classList.toggle('active', isF);
-  document.getElementById('modeClassic').classList.toggle('active', !isF);
-  document.getElementById('effectModeLabel').textContent = isF ? 'Glass (Figma Exact)' : 'Glass (Classic)';
-  document.getElementById('popoverFigmaControls').classList.toggle('hidden', !isF);
-  document.getElementById('popoverClassicControls').classList.toggle('hidden', isF);
+  document.getElementById('effectModeLabel').textContent = 'Glass (uBlur)';
 
-  const fWrap = document.getElementById('popoverFigmaControls');
+  const fWrap = document.getElementById('popoveruBlurControls');
   fWrap.innerHTML = `
     <div class="light-row">
       <span class="lbl">Light</span>
       <div class="dial" id="lightDial"><div class="dial-card"></div><div class="dial-handle" id="dialHandle"></div></div>
       <div class="light-inputs">
-        <label class="field"><input type="number" id="fgAngle" min="-180" max="180" step="1" value="${st.figmaLightAngle ?? -45}" /><span class="k">°</span></label>
-        <label class="field"><input type="number" id="fgIntensity" min="0" max="100" step="1" value="${st.figmaLightIntensity ?? 60}" /><span class="k">%</span></label>
+        <label class="field"><input type="number" id="fgAngle" min="-180" max="180" step="1" value="${st.ublurLightAngle ?? -45}" /><span class="k">°</span></label>
+        <label class="field"><input type="number" id="fgIntensity" min="0" max="100" step="1" value="${st.ublurLightIntensity ?? 60}" /><span class="k">%</span></label>
       </div>
     </div>`;
-  for (const [k, label, min, max, step] of FIGMA_SLIDERS) {
+  for (const [k, label, min, max, step] of UBLUR_SLIDERS) {
     const val = st[k] ?? 0;
     const row = document.createElement('div');
     row.className = 'fg-row';
@@ -1087,7 +1739,7 @@ function buildPopoverControls() {
   const dial = document.getElementById('lightDial'), handle = document.getElementById('dialHandle');
   const fgAngle = document.getElementById('fgAngle'), fgIntensity = document.getElementById('fgIntensity');
   const upd = () => {
-    const rad = ((st.figmaLightAngle ?? -45) - 90) * Math.PI / 180;
+    const rad = ((st.ublurLightAngle ?? -45) - 90) * Math.PI / 180;
     handle.style.left = `${34 + Math.cos(rad) * 24}px`; handle.style.top = `${34 + Math.sin(rad) * 24}px`;
   };
   upd();
@@ -1096,29 +1748,14 @@ function buildPopoverControls() {
     const rc = dial.getBoundingClientRect();
     let deg = Math.round(Math.atan2(e.clientY - (rc.top + rc.height/2), e.clientX - (rc.left + rc.width/2)) * 180 / Math.PI + 90);
     if (deg > 180) deg -= 360;
-    st.figmaLightAngle = deg; fgAngle.value = deg; upd(); render();
+    st.ublurLightAngle = deg; fgAngle.value = deg; upd(); render();
   };
   dial.onpointerdown = e => { dd = true; dial.setPointerCapture(e.pointerId); pick(e); };
   dial.onpointermove = e => { if (dd) pick(e); };
   dial.onpointerup = () => dd = false;
-  fgAngle.oninput = () => { st.figmaLightAngle = Number(fgAngle.value) || 0; upd(); render(); };
-  fgIntensity.oninput = () => { st.figmaLightIntensity = Math.max(0, Math.min(100, Number(fgIntensity.value) || 0)); render(); };
+  fgAngle.oninput = () => { st.ublurLightAngle = Number(fgAngle.value) || 0; upd(); render(); };
+  fgIntensity.oninput = () => { st.ublurLightIntensity = Math.max(0, Math.min(100, Number(fgIntensity.value) || 0)); render(); };
 
-  const cWrap = document.getElementById('popoverClassicControls');
-  cWrap.innerHTML = '';
-  for (const [title, items] of CLASSIC_GROUPS) {
-    const g = document.createElement('div'); g.className = 'classic-grp';
-    g.innerHTML = `<h4>${title}</h4>`;
-    for (const [k, label, min, max, step] of items) {
-      const row = document.createElement('div'); row.className = 'classic-row';
-      row.innerHTML = `<label>${label}</label><input type="range" class="fg-range" min="${min}" max="${max}" step="${step}" value="${st[k]}" /><input type="number" class="num-mini" step="${step}" value="${st[k]}" />`;
-      const rIn = row.querySelector('input[type=range]'), nIn = row.querySelector('input[type=number]');
-      rIn.oninput = () => { st[k] = Number(rIn.value); nIn.value = st[k]; render(); };
-      nIn.oninput = () => { st[k] = Number(nIn.value); rIn.value = st[k]; render(); };
-      g.appendChild(row);
-    }
-    cWrap.appendChild(g);
-  }
 }
 
 function buildOptionalControls() {
@@ -1151,20 +1788,57 @@ function syncInspector() {
   const cur = getActive();
   if (!cur) return;
   const isGlass = cur.type === 'glass';
+  const isText = cur.type === 'text';
   document.getElementById('inX').value = Math.round(cur.x);
   document.getElementById('inY').value = Math.round(cur.y);
+  document.getElementById('inRot').value = Math.round(cur.rot || 0);
   document.getElementById('inW').value = Math.round(cur.w);
   document.getElementById('inH').value = Math.round(cur.h);
-  document.getElementById('inR').value = cur.r;
+  document.getElementById('inLayerOp').value = Math.round((cur.layerOp ?? 1) * 100);
+  document.getElementById('inR').value = cur.r ?? 0;
   document.getElementById('inSmooth').value = cur.smooth ?? 0.6;
+  document.getElementById('textSec').classList.toggle('hidden', !isText);
+  document.getElementById('strokeSec').classList.toggle('hidden', !isGlass);
   document.getElementById('fillRow').classList.toggle('hidden', !isGlass);
   document.getElementById('glassExtras').classList.toggle('hidden', !isGlass);
   document.getElementById('effectGlassRow').classList.toggle('hidden', !isGlass);
-  document.getElementById('effectLayerBlurRow').classList.toggle('hidden', isGlass);
-  if (isGlass) {
-    document.getElementById('inTintColor').value = cur.tintColor || '#ffffff';
-    document.getElementById('inTintHex').value = (cur.tintColor || '#ffffff').toUpperCase();
+  document.getElementById('effectLayerBlurRow').classList.toggle('hidden', isGlass || isText);
+  if (isText) {
+    document.getElementById('inTextVal').value = cur.text || 'Text';
+    document.getElementById('inFontSize').value = cur.fontSize || 42;
+    document.getElementById('inTextColor').value = cur.textColor || '#ffffff';
+  }
+  const isPoly = isGlass && (cur.shapeKind === 'polygon' || cur.shapeKind === 'star');
+  document.getElementById('countRow').classList.toggle('hidden', !isPoly);
+  document.getElementById('ratioWrap').classList.toggle('hidden', !(isGlass && cur.shapeKind === 'star'));
+  if (isPoly) document.getElementById('inPolyCount').value = cur.polyCount ?? (cur.shapeKind === 'star' ? 5 : 3);
+  if (isGlass && cur.shapeKind === 'star') document.getElementById('inStarRatio').value = Math.round((cur.starRatio ?? 0.44) * 100);
+  const canFill = isGlass || isLb;
+  if (canFill) {
+    const ft = cur.fillType || 'solid';
+    const isGrad = ft !== 'solid';
+    document.getElementById('inFillType').value = ft;
+    document.getElementById('gradRow').classList.toggle('hidden', !isGrad);
+    const bar = document.getElementById('gradPreviewBar');
+    bar.classList.toggle('hidden', !isGrad);
+    const c1 = cur.tintColor || '#d9d9d9', c2 = cur.tintColor2 || '#737373';
+    const s0 = cur.gradS0 ?? 0, s1 = cur.gradS1 ?? 100;
+    if (isGrad) renderStopsUI(cur);
+    document.getElementById('inGradS0').value = s0;
+    document.getElementById('inGradS1').value = s1;
+    document.getElementById('inTintColor2').value = c2;
+    document.getElementById('inTintHex2').value = c2.toUpperCase();
+    document.getElementById('inGradAngle').value = cur.gradAngle ?? 180;
+    document.getElementById('inTintColor').value = c1;
+    document.getElementById('inTintHex').value = (cur.tintColor || '#d9d9d9').toUpperCase();
     document.getElementById('inTintAlpha').value = Math.round((cur.tintAlpha || 0) * 100);
+  }
+  if (isGlass) {
+    document.getElementById('inStrokeColor').value = cur.strokeColor || '#ffffff';
+    document.getElementById('inStrokeHex').value = (cur.strokeColor || '#ffffff').toUpperCase();
+    document.getElementById('inStrokeAlpha').value = Math.round((cur.strokeAlpha || 0) * 100);
+    document.getElementById('inStrokePos').value = String(cur.strokePos ?? 0);
+    document.getElementById('inStrokeW').value = cur.strokeW ?? 1;
     document.getElementById('inShY').value = cur.shadowY;
     document.getElementById('inShBlur').value = cur.shadowBlur;
     document.getElementById('inShSpread').value = cur.shadowSpread;
@@ -1203,22 +1877,43 @@ const addLb = () => {
   layers.push(L); activeLayerId = L.id; syncInspector(); render();
 };
 document.getElementById('btnAddGlass').onclick = addGlass;
-document.getElementById('btnAddGlassTb').onclick = addGlass;
 document.getElementById('btnAddLb').onclick = addLb;
-document.getElementById('btnAddLbTb').onclick = addLb;
 
 document.getElementById('btnDelLayer').onclick = () => {
-  if (layers.length <= 1) return;
-  const idx = layers.findIndex(l => l.id === activeLayerId);
-  if (idx < 0) return;
-  layers.splice(idx, 1);
-  activeLayerId = layers[Math.max(0, idx - 1)].id;
+  const targets = selectedIds.size ? new Set(selectedIds) : (activeLayerId ? new Set([activeLayerId]) : new Set());
+  if (!targets.size) return;
+  pushHistory();
+  layers = layers.filter(l => !targets.has(l.id));
+  setSelection(layers.length ? [layers[layers.length - 1].id] : []);
+  syncInspector(); render();
+};
+document.getElementById('btnGroup').onclick = () => {
+  const sel = getSelected();
+  if (sel.length < 2) return;
+  pushHistory();
+  const gid = 'G' + (nextGroupUid++);
+  sel.forEach(l => { l.groupId = gid; });
+  syncInspector(); render();
+};
+document.getElementById('btnUngroup').onclick = () => {
+  const sel = getSelected();
+  if (!sel.length) return;
+  pushHistory();
+  sel.forEach(l => { delete l.groupId; });
   syncInspector(); render();
 };
 document.getElementById('btnDupLayer').onclick = () => {
-  const cur = getActive(); if (!cur) return;
-  const copy = { ...cur, id: 'L' + (nextUid++), name: cur.name + ' Copy', x: cur.x + 24, y: cur.y + 24 };
-  layers.push(copy); activeLayerId = copy.id; syncInspector(); render();
+  const sel = getSelected();
+  const src = sel.length ? sel : (getActive() ? [getActive()] : []);
+  if (!src.length) return;
+  pushHistory();
+  const copies = src.map(cur => {
+    const c = JSON.parse(JSON.stringify(cur));
+    c.id = 'L' + (nextUid++); c.name = cur.name + ' Copy'; c.x += 24; c.y += 24;
+    layers.push(c); return c.id;
+  });
+  setSelection(copies, copies[copies.length - 1]);
+  syncInspector(); render();
 };
 const moveLayer = dir => {
   const i = layers.findIndex(l => l.id === activeLayerId); if (i < 0) return;
@@ -1246,8 +1941,6 @@ document.getElementById('effectLayerBlurRow').onclick = () => { lbPopover.classL
 document.getElementById('btnClosePopover').onclick = () => popover.classList.add('hidden');
 document.getElementById('btnCloseLbPopover').onclick = () => lbPopover.classList.add('hidden');
 
-document.getElementById('modeFigma').onclick = () => { const c = getActive(); if (c && c.type==='glass') { c.figmaMode = true; buildPopoverControls(); render(); } };
-document.getElementById('modeClassic').onclick = () => { const c = getActive(); if (c && c.type==='glass') { c.figmaMode = false; buildPopoverControls(); render(); } };
 
 // Uncapped Layout inputs
 document.getElementById('inX').oninput = e => { const c = getActive(); if (c) { c.x = Number(e.target.value) || 0; render(); } };
@@ -1260,10 +1953,10 @@ document.getElementById('shapeCircle').onclick = () => { const c = getActive(); 
 
 // Appearance & Fill
 document.getElementById('inR').oninput = e => { const c = getActive(); if (c) { c.r = Math.max(0, Number(e.target.value) || 0); render(); } };
-document.getElementById('inSmooth').oninput = e => { const c = getActive(); if (c) { c.smooth = Math.max(0, Math.min(1, Number(e.target.value) || 0)); render(); } };
-document.getElementById('inTintColor').oninput = e => { const c = getActive(); if (c && c.type==='glass') { c.tintColor = e.target.value; document.getElementById('inTintHex').value = e.target.value.toUpperCase(); render(); } };
-document.getElementById('inTintHex').oninput = e => { const c = getActive(); if (c && c.type==='glass' && /^#[0-9a-fA-F]{6}$/.test(e.target.value)) { c.tintColor = e.target.value; document.getElementById('inTintColor').value = e.target.value; render(); } };
-document.getElementById('inTintAlpha').oninput = e => { const c = getActive(); if (c && c.type==='glass') { c.tintAlpha = Math.max(0, Math.min(100, Number(e.target.value) || 0))/100; render(); } };
+document.getElementById('inSmooth').oninput = e => { const c = getActive(); if (c) { c.smooth = Math.max(0, Math.min(2, Number(e.target.value) || 0)); render(); } };
+document.getElementById('inTintColor').oninput = e => { const c = getActive(); if (c && (c.type==='glass'||c.type==='layerBlur')) { c.tintColor = e.target.value; if (c.gradStopsList?.[0]) c.gradStopsList[0].color = e.target.value; document.getElementById('inTintHex').value = e.target.value.toUpperCase(); render(); } };
+document.getElementById('inTintHex').oninput = e => { const c = getActive(); if (c && (c.type==='glass'||c.type==='layerBlur') && /^#[0-9a-fA-F]{6}$/.test(e.target.value)) { c.tintColor = e.target.value; if (c.gradStopsList?.[0]) c.gradStopsList[0].color = e.target.value; document.getElementById('inTintColor').value = e.target.value; render(); } };
+document.getElementById('inTintAlpha').oninput = e => { const c = getActive(); if (c && (c.type==='glass'||c.type==='layerBlur')) { c.tintAlpha = Math.max(0, Math.min(100, Number(e.target.value) || 0))/100; render(); } };
 
 // Layer Blur Popover controls
 const bindLbPair = (rid, nid, fn) => {
@@ -1281,13 +1974,7 @@ document.getElementById('inShBlur').oninput = e => { const c = getActive(); if (
 document.getElementById('inShSpread').oninput = e => { const c = getActive(); if (c && c.type==='glass') { c.shadowSpread = Number(e.target.value)||0; render(); } };
 document.getElementById('inShAlpha').oninput = e => { const c = getActive(); if (c && c.type==='glass') { c.shadowAlpha = Math.max(0, Math.min(100, Number(e.target.value)||0))/100; render(); } };
 
-// Backdrop & Custom Wallpaper
-document.querySelectorAll('.tb-btn[data-bg]').forEach(b => b.onclick = () => {
-  if (b.dataset.bg === 'custom' && (!customBgImg || bgMode === 'custom')) { document.getElementById('bgFileIn').click(); return; }
-  bgMode = b.dataset.bg;
-  document.querySelectorAll('.tb-btn[data-bg]').forEach(c => c.classList.toggle('active', c === b));
-  uploadBackdrop(); render();
-});
+// Custom Wallpaper Upload
 document.getElementById('btnUploadBg').onclick = () => document.getElementById('bgFileIn').click();
 document.getElementById('bgFileIn').onchange = e => {
   const f = e.target.files[0]; if (!f) return;
@@ -1301,7 +1988,7 @@ document.getElementById('bgFileIn').onchange = e => {
   };
   img.src = customBgUrl; e.target.value = '';
 };
-document.getElementById('btnCenterTb').onclick = () => { const c = getActive(); if (c) { c.x = W/2; c.y = H/2; syncInspector(); render(); } };
+document.getElementById('btnCenterTb').onclick = () => { fitView(); const c = getActive(); if (c) { c.x = W/2; c.y = H/2; } syncInspector(); render(); };
 
 // Apply to PC (Live)
 document.getElementById('btnApplyPC').onclick = async () => {
@@ -1323,64 +2010,1006 @@ document.getElementById('btnApplyPC').onclick = async () => {
   } finally { btn.disabled = false; }
 };
 
-// Copy / Paste / Import / Export
+// Copy / Paste / Import / Export (uBlur values + explicit render conversion formulas)
+const RENDER_FORMULAS = {
+  coordinateSpace: 'world_px = (screen_px - view_size * 0.5) / zoom + cam_xy',
+  squircle: {
+    clamp: 'maxR = min(W, H) * 0.5; r = clamp(cornerRadius, 0, maxR); s = (1 + smooth)*r > maxR ? max(0, maxR/r - 1) : smooth',
+    bezier: 'p = (1 + s)*r; theta = (PI/4)*s; x0 = r*(1 - sin(theta)); y0 = r*(1 - cos(theta)); xt = x0 + y0/tan(theta); c1 = p - (2/3)*(p - xt); G2 cubic Bezier from (p,0) -> (c1,0) -> (xt,0) -> (x0,y0) joining arc radius r',
+  },
+  glass: {
+    depthPx: 'max(2.0, min(W, H) * 0.5 * clamp(depth / 100.0, 0.0, 1.0))',
+    normDist: 'u = clamp(-sdSquircle / depthPx, 0.0, 1.0)',
+    rimCurve: 'pow(1.0 - u, mix(3.5, 1.5, splay / 100.0))',
+    refractionDispPx: 'rimCurve * depthPx * 1.03 * (refraction / 100.0)',
+    uvOffset: 'vec2(-n2.x / res.x, n2.y / res.y) * refractionDispPx * zoom',
+    dispersion7Band: 'kD = -(dispersion / 100.0) * 0.1665; 7 taps at uvOff * (1 +/- kD * {1.000, 0.667, 0.333, 0.0})',
+    frostBlurPx: 'frost * 0.24',
+    specularLight: 'laRad = (lightAngle - 90.0) * PI/180; lDir = vec2(cos(laRad), sin(laRad)); dL = dot(n2, lDir); p = mix(3.2, 1.3, splay/100); key = pow(max(0, dL), p); opp = pow(max(0, -dL), p)*0.90; rimLine = 1 - smoothstep(0, 2/zoom, -dist); fSpec = (rimLine*(0.06 + 0.55*(key + opp)) + (splay/100)*rimCurve*0.14*(key + opp)) * (lightIntensity / 100.0)',
+    tintBlend: 'mix(refractedRGB, tintColor, tintAlpha)',
+  },
+  layerBlur: {
+    blurRadiusPx: 'blur * 0.65',
+    depthPx: 'max(2.0, min(W, H) * 0.5 * clamp(blurDepth / 100.0, 0.01, 1.0))',
+    sigmaPx: 'max(depthPx * 0.35, 1.0)',
+    gaussianCdf1D: 'z = clamp(((edgeDist - sigma*1.8) / sigma) * 1.702, -16, 16); cdf = 1 / (1 + exp(-z))',
+    mask2D: 'pow(clamp(gx * gy, 0.0, 1.0), mix(2.4, 0.45, clamp(fadeRate, 0.0, 1.0)))',
+  },
+};
+
+function serializeLayer(L) {
+  if (L.type === 'layerBlur') {
+    return {
+      name: L.name, type: 'layerBlur',
+      layout: { x: Math.round(L.x), y: Math.round(L.y), w: Math.round(L.w), h: Math.round(L.h), rot: L.rot || 0, opacity: Math.round((L.layerOp ?? 1) * 100), cornerRadius: L.r, cornerSmoothing: L.smooth ?? 0.6 },
+      ublur: { blur: L.blur, blurDepth: Math.round((L.opacity ?? 1) * 100), fadeRate: L.falloff ?? 0.85 },
+    };
+  }
+  if (L.type === 'text') {
+    return {
+      name: L.name, type: 'text',
+      layout: { x: Math.round(L.x), y: Math.round(L.y), w: Math.round(L.w), h: Math.round(L.h), rot: L.rot || 0, opacity: Math.round((L.layerOp ?? 1) * 100) },
+      ublur: { text: L.text || 'Text', fontSize: L.fontSize || 42, color: L.textColor || '#ffffff' },
+    };
+  }
+  return {
+    name: L.name, type: 'glass', presetId: L.presetId || null,
+    shape: {
+      kind: L.shapeKind || 'rect',
+      ...(L.polyCount != null ? { count: L.polyCount } : {}),
+      ...(L.starRatio != null ? { starRatio: Number(L.starRatio.toFixed(4)) } : {}),
+      ...(Array.isArray(L.points) ? { points: L.points } : {}),
+    },
+    layout: { x: Math.round(L.x), y: Math.round(L.y), w: Math.round(L.w), h: Math.round(L.h), rot: L.rot || 0, opacity: Math.round((L.layerOp ?? 1) * 100), cornerRadius: L.r, cornerSmoothing: L.smooth ?? 0.6 },
+    ublur: {
+      glassEnabled: L.glassOn !== false,
+      lightAngle: L.ublurLightAngle ?? -45, lightIntensity: L.ublurLightIntensity ?? 60,
+      refraction: L.ublurRefraction ?? 100, depth: L.ublurDepth ?? 100,
+      dispersion: L.ublurDispersion ?? 0, frost: L.ublurFrost ?? 0, splay: L.ublurSplay ?? 0,
+      fill: {
+        type: L.fillType || 'solid',
+        color: L.tintColor || '#ffffff',
+        alpha: Math.round((L.tintAlpha || 0) * 100),
+        ...(L.fillType && L.fillType !== 'solid' ? {
+          color2: L.tintColor2 || '#737373',
+          angle: L.gradAngle ?? 180,
+          stop0: L.gradS0 ?? 0,
+          stop1: L.gradS1 ?? 100,
+        } : {}),
+      },
+      stroke: { color: L.strokeColor || '#ffffff', alpha: Math.round((L.strokeAlpha || 0) * 100), weight: L.strokeW ?? 1, position: L.strokePos ?? 0 },
+      upperShadow: { mode: L.uMode || 'white', alpha: L.uAlpha ?? 0, x: L.uX ?? 0, y: L.uY ?? 40, blur: L.uBlur ?? 30, spread: L.uSpread ?? -40 },
+      lowerShadow: { mode: L.lMode || 'white', alpha: L.lAlpha ?? 0, x: L.lX ?? 0, y: L.lY ?? -40, blur: L.lBlur ?? 20, spread: L.lSpread ?? -40 },
+      outerHairline: { alpha: L.blackRim ?? 0, width: L.blackRimWidth ?? 0.85, spread: L.blackRimSpread ?? 0.7 },
+      dropShadow: { y: L.shadowY ?? 5, blur: L.shadowBlur ?? 33, spread: L.shadowSpread ?? -16, alpha: Math.round((L.shadowAlpha ?? 0.07) * 100) },
+    },
+  };
+}
+
+function deserializeLayer(d, keepTransform = null) {
+  // Support both full v2 uBlur schema (shapes/gradients/strokes/text/layerBlur) and legacy v1 schema
+  const ly = d.layout || {};
+  const fg = d.ublur || null;
+  if (d.type === 'layerBlur') {
+    const out = {
+      type: 'layerBlur',
+      name: d.name || 'Layer Blur',
+      x: ly.x ?? d.x ?? W/2, y: ly.y ?? d.y ?? H/2,
+      w: Math.max(8, ly.w ?? d.w ?? 280), h: Math.max(8, ly.h ?? d.h ?? 220),
+      rot: ly.rot ?? d.rot ?? 0, layerOp: (ly.opacity ?? 100) / 100,
+      r: ly.cornerRadius ?? d.r ?? 56, smooth: ly.cornerSmoothing ?? d.smooth ?? 0.6,
+      blur: fg ? (fg.blur ?? 32) : (d.blur ?? 32),
+      opacity: fg ? Math.max(0, Math.min(100, fg.blurDepth ?? 100)) / 100 : (d.opacity ?? 1),
+      falloff: fg ? (fg.fadeRate ?? 0.85) : (d.falloff ?? 0.85),
+    };
+    return keepTransform ? { ...out, ...keepTransform } : out;
+  }
+  if (d.type === 'text') {
+    const out = {
+      type: 'text', name: d.name || fg?.text || 'Text',
+      text: fg?.text ?? d.text ?? 'Text', fontSize: fg?.fontSize ?? d.fontSize ?? 42, textColor: fg?.color ?? d.textColor ?? '#ffffff',
+      x: ly.x ?? d.x ?? W/2, y: ly.y ?? d.y ?? H/2,
+      w: Math.max(8, ly.w ?? d.w ?? 240), h: Math.max(8, ly.h ?? d.h ?? 56),
+      rot: ly.rot ?? d.rot ?? 0, layerOp: (ly.opacity ?? 100) / 100, r: 0,
+    };
+    return keepTransform ? { ...out, ...keepTransform } : out;
+  }
+  const sh = d.shape || {};
+  const fl = fg?.fill, st = fg?.stroke;
+  const uS = fg?.upperShadow, lS = fg?.lowerShadow, oH = fg?.outerHairline, dS = fg?.dropShadow;
+  const out = {
+    ...BASE_OPTICS,
+    type: 'glass',
+    presetId: d.presetId || keepTransform?.presetId || 'qs_media',
+    name: d.name || 'Glass',
+    shapeKind: sh.kind || d.shapeKind || 'rect',
+    ...(sh.count != null ? { polyCount: sh.count } : (d.polyCount != null ? { polyCount: d.polyCount } : {})),
+    ...(sh.starRatio != null ? { starRatio: sh.starRatio } : (d.starRatio != null ? { starRatio: d.starRatio } : {})),
+    ...(Array.isArray(sh.points) ? { points: sh.points } : (Array.isArray(d.points) ? { points: d.points } : {})),
+    x: ly.x ?? d.x ?? W/2, y: ly.y ?? d.y ?? H/2,
+    w: Math.max(8, ly.w ?? d.w ?? 160), h: Math.max(8, ly.h ?? d.h ?? 160),
+    rot: ly.rot ?? d.rot ?? 0, layerOp: (ly.opacity ?? 100) / 100,
+    r: ly.cornerRadius ?? d.r ?? 38, smooth: ly.cornerSmoothing ?? d.smooth ?? 0.6,
+    ...(fg ? {
+      glassOn: fg.glassEnabled !== false,
+      ublurLightAngle: fg.lightAngle ?? -45, ublurLightIntensity: fg.lightIntensity ?? 60,
+      ublurRefraction: fg.refraction ?? 100, ublurDepth: fg.depth ?? 100,
+      ublurDispersion: fg.dispersion ?? 0, ublurFrost: fg.frost ?? 0, ublurSplay: fg.splay ?? 0,
+      fillType: fl?.type || 'solid',
+      tintColor: fl?.color || fg.tintColor || '#ffffff',
+      tintAlpha: Math.max(0, Math.min(100, fl?.alpha ?? fg.tintAlpha ?? 0)) / 100,
+      ...(fl?.color2 ? { tintColor2: fl.color2, gradAngle: fl.angle ?? 180, gradS0: fl.stop0 ?? 0, gradS1: fl.stop1 ?? 100 } : {}),
+      ...(st ? { strokeColor: st.color || '#ffffff', strokeAlpha: Math.max(0, Math.min(100, st.alpha ?? 0)) / 100, strokeW: st.weight ?? 1, strokePos: st.position ?? 0 } : {}),
+      ...(uS ? { uMode: uS.mode || 'white', uAlpha: uS.alpha ?? 0, uX: uS.x ?? 0, uY: uS.y ?? 40, uBlur: uS.blur ?? 30, uSpread: uS.spread ?? -40 } : {}),
+      ...(lS ? { lMode: lS.mode || 'white', lAlpha: lS.alpha ?? 0, lX: lS.x ?? 0, lY: lS.y ?? -40, lBlur: lS.blur ?? 20, lSpread: lS.spread ?? -40 } : {}),
+      ...(oH ? { blackRim: oH.alpha ?? 0, blackRimWidth: oH.width ?? 0.85, blackRimSpread: oH.spread ?? 0.7 } : {}),
+      ...(dS ? { shadowY: dS.y ?? 5, shadowBlur: dS.blur ?? 33, shadowSpread: dS.spread ?? -16, shadowAlpha: Math.max(0, Math.min(100, dS.alpha ?? 7)) / 100 } : {}),
+    } : d),
+  };
+  return keepTransform ? { ...out, ...keepTransform } : out;
+}
+
+const downloadJson = (obj, fname) => {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname; a.click();
+};
+
 let clip = null;
 const flash = (id, t) => { const b = document.getElementById(id), o = b.textContent; b.textContent = t; setTimeout(() => b.textContent = o, 900); };
 document.getElementById('btnCopySet').onclick = async () => {
   const cur = getActive(); if (!cur) return;
-  clip = { ...cur };
-  try { await navigator.clipboard.writeText(JSON.stringify({ type:'ublur-set', id:cur.presetId||'custom', values:clip }, null, 2)); } catch (_) {}
+  clip = serializeLayer(cur);
+  try { await navigator.clipboard.writeText(JSON.stringify({ version:2, type:'ublur-element', element:clip, formulas:RENDER_FORMULAS }, null, 2)); } catch (_) {}
   flash('btnCopySet', 'Copied!');
 };
 document.getElementById('btnPasteSet').onclick = async () => {
-  let vals = clip;
-  try { const txt = await navigator.clipboard.readText(); if (txt && txt.trim().startsWith('{')) { const p = JSON.parse(txt); vals = p.values || p; } } catch (_) {}
-  const cur = getActive(); if (!vals || !cur) { flash('btnPasteSet', 'Empty'); return; }
-  Object.assign(cur, vals, { id: cur.id, x: cur.x, y: cur.y, name: cur.name });
+  let raw = clip;
+  try { const txt = await navigator.clipboard.readText(); if (txt && txt.trim().startsWith('{')) { const p = JSON.parse(txt); raw = p.element || p.values || p; } } catch (_) {}
+  const cur = getActive(); if (!raw || !cur) { flash('btnPasteSet', 'Empty'); return; }
+  Object.assign(cur, deserializeLayer(raw, { id: cur.id, x: cur.x, y: cur.y, name: cur.name }));
   syncInspector(); render(); flash('btnPasteSet', 'Pasted!');
 };
 document.getElementById('btnExportSet').onclick = () => {
   const cur = getActive(); if (!cur) return;
-  const blob = new Blob([JSON.stringify({ version:1, type:'ublur-set', id:cur.presetId||'custom', values:cur }, null, 2)], { type:'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${cur.presetId||'layer'}-preset.json`; a.click();
+  downloadJson({ version:2, type:'ublur-element', element:serializeLayer(cur), formulas:RENDER_FORMULAS }, `${cur.presetId || cur.type}-element.json`);
 };
 document.getElementById('btnImportSet').onclick = () => document.getElementById('fileInSet').click();
 document.getElementById('fileInSet').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const data = JSON.parse(await f.text());
-  const vals = data.values || (data.sets ? Object.values(data.sets)[0] : data);
-  const cur = getActive(); if (vals && cur) Object.assign(cur, vals, { id: cur.id, x: cur.x, y: cur.y });
+  const raw = data.element || data.layer || data.values || (data.sets ? Object.values(data.sets)[0] : data);
+  if (raw) {
+    pushHistory();
+    const added = { id: 'L' + (nextUid++), ...deserializeLayer(raw) };
+    layers.push(added);
+    setSelection([added.id], added.id);
+  }
   syncInspector(); render(); e.target.value = '';
 };
 document.getElementById('btnExport').onclick = () => {
-  const blob = new Blob([JSON.stringify({ version:1, type:'ublur-all', sets:presetState, layers }, null, 2)], { type:'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ublur-all-sets.json'; a.click();
+  const setsuBlur = {};
+  for (const [k, v] of Object.entries(presetState)) setsuBlur[k] = serializeLayer({ ...v, type:'glass', presetId:k, name:k, x:0, y:0, w:160, h:160 });
+  downloadJson({ version:2, type:'ublur-all', elements:layers.map(serializeLayer), sets:setsuBlur, formulas:RENDER_FORMULAS }, 'ublur-all-sets.json');
 };
 document.getElementById('btnImport').onclick = () => document.getElementById('fileIn').click();
 document.getElementById('fileIn').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const data = JSON.parse(await f.text());
-  if (data.sets) for (const [k, v] of Object.entries(data.sets)) presetState[k] = { ...BASE_OPTICS, ...v, figmaMode: !!v.figmaMode };
-  if (Array.isArray(data.layers) && data.layers.length) { layers = data.layers; activeLayerId = layers[layers.length - 1].id; }
+  if (data.sets) for (const [k, v] of Object.entries(data.sets)) presetState[k] = { ...BASE_OPTICS, ...deserializeLayer(v, { presetId: k }), ublurMode: true };
+  const list = Array.isArray(data.elements) ? data.elements : (Array.isArray(data.layers) ? data.layers : null);
+  if (list && list.length) {
+    layers = list.map(item => ({ id: 'L' + (nextUid++), ...deserializeLayer(item) }));
+    activeLayerId = layers[layers.length - 1].id;
+  }
   syncInspector(); render(); e.target.value = '';
 };
 
-// Free hit-test, move, and uncapped 8-handle resize
-let dragState = null, resizeState = null;
-document.querySelectorAll('.sel-handle').forEach(hEl => {
+// Free hit-test, move, pan, unlimited cursor-anchored zoom, custom shape drawing (Pen/Pencil), shapes, text & uncapped 8-handle resize
+const defaultMaskTex = makeTex(1, 1);
+gl.bindTexture(gl.TEXTURE_2D, defaultMaskTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255,255,255,255]));
+const maskCache = new Map();
+function getMaskTex(L) {
+  const key = L.id + ':' + (L.points?.length || 0);
+  if (maskCache.has(key)) return maskCache.get(key);
+  const sz = 256, mc = document.createElement('canvas'); mc.width = sz; mc.height = sz;
+  const ctx = mc.getContext('2d');
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, sz, sz);
+  if (L.points && L.points.length >= 2) {
+    ctx.filter = 'blur(8px)'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 10; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    L.points.forEach(([nx, ny], i) => { const px = nx * (sz - 28) + 14, py = ny * (sz - 28) + 14; if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); });
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  const tex = makeTex();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mc);
+  maskCache.set(key, tex);
+  return tex;
+}
+const textCanvas = document.createElement('canvas');
+const textTex = makeTex();
+function getTextTex(L) {
+  textCanvas.width = bufW; textCanvas.height = bufH;
+  const tc = textCanvas.getContext('2d');
+  tc.clearRect(0, 0, bufW, bufH);
+  tc.save();
+  tc.scale(dpr, dpr);
+  const [sx, sy] = worldToScreen(L.x, L.y);
+  tc.translate(sx, sy); tc.rotate((L.rot || 0) * Math.PI / 180); tc.scale(view.zoom, view.zoom);
+  tc.globalAlpha = L.layerOp ?? 1;
+  tc.fillStyle = L.textColor || '#ffffff';
+  tc.font = `600 ${L.fontSize || 42}px Inter, sans-serif`;
+  tc.textAlign = 'center'; tc.textBaseline = 'middle';
+  tc.fillText(L.text || 'Text', 0, 0);
+  tc.restore();
+  gl.bindTexture(gl.TEXTURE_2D, textTex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textCanvas);
+  return textTex;
+}
+
+let activeTool = 'move', penPts = [], pencilPts = [], shapeDrag = null;
+const drawSvg = document.getElementById('drawSvg');
+function setTool(t) {
+  activeTool = t;
+  if (t !== 'pen') penPts = [];
+  if (t !== 'pencil') pencilPts = [];
+  renderDrawPreview();
+  document.querySelectorAll('.tb-menu').forEach(m => m.classList.add('hidden'));
+  document.querySelectorAll('.tb-item[data-tool]').forEach(it => {
+    const on = it.dataset.tool === t;
+    it.classList.toggle('active', on);
+    const ck = it.querySelector('.ck'); if (ck) ck.textContent = on ? '✓' : '';
+  });
+  document.getElementById('toolMoveBtn').classList.toggle('active', ['move','hand','scale'].includes(t));
+  document.getElementById('toolShapeBtn').classList.toggle('active', ['rect','ellipse','polygon','star','line','arrow'].includes(t));
+  document.getElementById('toolPenBtn').classList.toggle('active', ['pen','pencil'].includes(t));
+  document.getElementById('toolTextBtn').classList.toggle('active', t === 'text');
+  canvas.style.cursor = t === 'hand' ? 'grab' : (['rect','ellipse','polygon','star','line','arrow','pen','pencil'].includes(t) ? 'crosshair' : (t === 'text' ? 'text' : 'default'));
+}
+function renderDrawPreview(cursorW = null) {
+  const pts = activeTool === 'pen' ? penPts : (activeTool === 'pencil' ? pencilPts : []);
+  if (!pts.length) { drawSvg.innerHTML = ''; return; }
+  const sPts = pts.map(([wx, wy]) => worldToScreen(wx, wy));
+  let d = sPts.map((p, i) => `${i===0?'M':'L'}${p[0]},${p[1]}`).join(' ');
+  if (cursorW && activeTool === 'pen') { const [cx, cy] = worldToScreen(cursorW[0], cursorW[1]); d += ` L${cx},${cy}`; }
+  const dots = activeTool === 'pen' ? sPts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i===0?5:3.5}" fill="${i===0?'#0c8ce9':'#fff'}" stroke="#0c8ce9" stroke-width="1.5"/>`).join('') : '';
+  drawSvg.innerHTML = `<path d="${d}" fill="rgba(12,140,233,0.12)" stroke="#0c8ce9" stroke-width="2" stroke-linejoin="round"/>${dots}`;
+}
+function finishCustomShape(rawPts, name) {
+  if (rawPts.length < 3) { penPts = []; pencilPts = []; renderDrawPreview(); return; }
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const [x, y] of rawPts) { if (x<minX) minX=x; if (y<minY) minY=y; if (x>maxX) maxX=x; if (y>maxY) maxY=y; }
+  const w = Math.max(24, maxX - minX), h = Math.max(24, maxY - minY);
+  const norm = rawPts.map(([x, y]) => [(x - minX) / w, (y - minY) / h]);
+  const L = makeGlassLayer({ name, x: minX + w * 0.5, y: minY + h * 0.5, w, h, r: 0, overrides: { shapeKind: 'path', points: norm, glassOn: false, tintColor: '#d9d9d9', tintAlpha: 1.0, ublurFrost: 0, ublurDispersion: 15 } });
+  layers.push(L); activeLayerId = L.id;
+  penPts = []; pencilPts = []; renderDrawPreview(); setTool('move'); syncInspector(); render();
+}
+
+// Toolbar dropdown menus
+document.querySelectorAll('.tb-caret').forEach(btn => btn.onclick = e => {
+  e.stopPropagation();
+  const id = btn.dataset.menu, target = document.getElementById(id);
+  document.querySelectorAll('.tb-menu').forEach(m => { if (m !== target) m.classList.add('hidden'); });
+  target.classList.toggle('hidden');
+});
+document.querySelectorAll('.tb-item[data-tool]').forEach(it => it.onclick = e => { e.stopPropagation(); setTool(it.dataset.tool); });
+document.getElementById('toolMoveBtn').onclick = () => setTool('move');
+document.getElementById('toolShapeBtn').onclick = () => setTool(['rect','ellipse','polygon','star','line','arrow'].includes(activeTool) ? activeTool : 'rect');
+document.getElementById('toolPenBtn').onclick = () => setTool(activeTool === 'pencil' ? 'pencil' : 'pen');
+document.getElementById('toolTextBtn').onclick = () => setTool('text');
+document.getElementById('menuUploadImg').onclick = () => { document.querySelectorAll('.tb-menu').forEach(m => m.classList.add('hidden')); document.getElementById('bgFileIn').click(); };
+document.addEventListener('click', () => document.querySelectorAll('.tb-menu').forEach(m => m.classList.add('hidden')));
+
+// Position Alignment, Rotation, Layer Opacity, Stroke, Text, Effects '+' Menu & Quick Export
+document.querySelectorAll('[data-align]').forEach(b => b.onclick = () => {
+  const c = getActive(); if (!c) return;
+  const a = b.dataset.align;
+  if (a === 'left') c.x = c.w * 0.5;
+  else if (a === 'centerH') c.x = W * 0.5;
+  else if (a === 'right') c.x = W - c.w * 0.5;
+  else if (a === 'top') c.y = c.h * 0.5;
+  else if (a === 'centerV') c.y = H * 0.5;
+  else if (a === 'bottom') c.y = H - c.h * 0.5;
+  syncInspector(); render();
+});
+document.getElementById('inRot').oninput = e => { const c = getActive(); if (c) { c.rot = Number(e.target.value) || 0; render(); } };
+document.getElementById('btnRot90').onclick = () => { const c = getActive(); if (c) { c.rot = ((c.rot || 0) + 90) % 360; syncInspector(); render(); } };
+document.getElementById('inLayerOp').oninput = e => { const c = getActive(); if (c) { c.layerOp = Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100; render(); } };
+document.getElementById('inStrokeColor').oninput = e => { const c = getActive(); if (c && c.type==='glass') { c.strokeColor = e.target.value; document.getElementById('inStrokeHex').value = e.target.value.toUpperCase(); render(); } };
+document.getElementById('inStrokeHex').oninput = e => { const c = getActive(); if (c && c.type==='glass' && /^#[0-9a-fA-F]{6}$/.test(e.target.value)) { c.strokeColor = e.target.value; document.getElementById('inStrokeColor').value = e.target.value; render(); } };
+document.getElementById('inStrokeAlpha').oninput = e => { const c = getActive(); if (c && c.type==='glass') { c.strokeAlpha = Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100; render(); } };
+document.getElementById('inStrokePos').onchange = e => { const c = getActive(); if (c && c.type==='glass') { c.strokePos = Number(e.target.value) || 0; render(); } };
+document.getElementById('inStrokeW').oninput = e => { const c = getActive(); if (c && c.type==='glass') { c.strokeW = Math.max(0, Number(e.target.value) || 0); render(); } };
+document.getElementById('inPolyCount').oninput = e => { const c = getActive(); if (c) { c.polyCount = Math.max(3, Math.min(24, Math.round(Number(e.target.value) || 3))); render(); } };
+document.getElementById('inStarRatio').oninput = e => { const c = getActive(); if (c) { c.starRatio = Math.max(15, Math.min(95, Number(e.target.value) || 44)) / 100; render(); } };
+document.getElementById('inFillType').onchange = e => {
+  const c = getActive(); if (!c || (c.type !== 'glass' && c.type !== 'layerBlur')) return;
+  c.fillType = e.target.value;
+  if (c.fillType !== 'solid' && !c.tintColor2) c.tintColor2 = '#737373';
+  if (c.fillType !== 'solid' && !c.tintAlpha) c.tintAlpha = 1.0;
+  syncInspector(); render();
+};
+document.getElementById('inGradS0').oninput = e => { const c = getActive(); if (c) { c.gradS0 = Math.max(0, Math.min(100, Number(e.target.value) || 0)); syncInspector(); render(); } };
+document.getElementById('inGradS1').oninput = e => { const c = getActive(); if (c) { c.gradS1 = Math.max(0, Math.min(100, Number(e.target.value) || 100)); syncInspector(); render(); } };
+let activeStopIdx = 0;
+function ensureStops(L) {
+  if (!Array.isArray(L.gradStopsList) || L.gradStopsList.length < 2) {
+    L.gradStopsList = [
+      { pos: L.gradS0 ?? 0, color: L.tintColor || '#d9d9d9', alpha: 1 },
+      { pos: L.gradS1 ?? 100, color: L.tintColor2 || '#737373', alpha: 1 },
+    ];
+  }
+  return L.gradStopsList;
+}
+function lerpHex(h1, h2, t) {
+  const p = h => { const s = (h||'#888888').replace('#',''); return [parseInt(s.slice(0,2),16)||0, parseInt(s.slice(2,4),16)||0, parseInt(s.slice(4,6),16)||0]; };
+  const [r1,g1,b1] = p(h1), [r2,g2,b2] = p(h2);
+  const hx = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return '#' + hx(r1+(r2-r1)*t) + hx(g1+(g2-g1)*t) + hx(b1+(b2-b1)*t);
+}
+function sampleStopColor(stops, pos) {
+  const sorted = [...stops].sort((a, b) => a.pos - b.pos);
+  if (pos <= sorted[0].pos) return sorted[0].color;
+  if (pos >= sorted[sorted.length - 1].pos) return sorted[sorted.length - 1].color;
+  for (let i = 1; i < sorted.length; i++) {
+    if (pos <= sorted[i].pos) {
+      const k = (pos - sorted[i-1].pos) / Math.max(0.001, sorted[i].pos - sorted[i-1].pos);
+      return lerpHex(sorted[i-1].color, sorted[i].color, k);
+    }
+  }
+  return '#a8a8a8';
+}
+function renderStopsUI(cur) {
+  const bar = document.getElementById('gradPreviewBar');
+  const listEl = document.getElementById('stopsList');
+  if (!cur || !bar || !listEl) return;
+  const stops = ensureStops(cur);
+  if (activeStopIdx >= stops.length) activeStopIdx = stops.length - 1;
+  const sorted = [...stops].sort((a, b) => a.pos - b.pos);
+  const lo = Math.min(0, sorted[0].pos), hi = Math.max(100, sorted[sorted.length - 1].pos);
+  const span = Math.max(1, hi - lo);
+  const toPct = p => ((p - lo) / span) * 100;
+  bar.style.cursor = 'copy';
+  bar.style.marginTop = '10px';
+  bar.style.background = `linear-gradient(90deg, ${sorted.map(s => `${s.color} ${toPct(s.pos)}%`).join(', ')})`;
+  bar.innerHTML = stops.map((s, i) => `<div class="grad-bar-dot ${i === activeStopIdx ? 'active' : ''}" data-si="${i}" style="left:${toPct(s.pos)}%;background:${s.color}"></div>`).join('');
+  // Click anywhere along the gradient bar to add a new color stop right at that position!
+  bar.onclick = e => {
+    if (e.target.classList.contains('grad-bar-dot') || stops.length >= 6) return;
+    const r = bar.getBoundingClientRect();
+    const pos = Math.round(lo + Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))) * span);
+    stops.push({ pos, color: sampleStopColor(stops, pos), alpha: 1 });
+    stops.sort((a, b) => a.pos - b.pos);
+    activeStopIdx = stops.findIndex(s => s.pos === pos);
+    renderStopsUI(cur); updateOverlay(); render();
+  };
+  bar.querySelectorAll('.grad-bar-dot').forEach(el => el.onpointerdown = e => {
+    e.stopPropagation();
+    const i = Number(el.dataset.si); activeStopIdx = i;
+    el.setPointerCapture(e.pointerId);
+    const move = ev => {
+      const r = bar.getBoundingClientRect();
+      stops[i].pos = Math.round(lo + Math.max(0, Math.min(1, (ev.clientX - r.left) / Math.max(1, r.width))) * span);
+      if (i === 0) cur.gradS0 = stops[i].pos;
+      if (i === stops.length - 1) cur.gradS1 = stops[i].pos;
+      renderStopsUI(cur); updateOverlay(); render();
+    };
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+    renderStopsUI(cur); updateOverlay();
+  });
+  listEl.innerHTML = stops.map((s, i) => `
+    <div class="stop-row ${i === activeStopIdx ? 'active' : ''}" data-si="${i}">
+      <input type="number" class="num-mini" data-f="pos" value="${Math.round(s.pos)}" step="1" title="Stop % (uncapped)"/>
+      <div class="field" style="height:24px"><input type="color" class="color-chip" data-f="col" value="${s.color}"/><input type="text" data-f="hex" value="${(s.color||'').toUpperCase()}" maxlength="7"/></div>
+      <input type="number" class="num-mini" data-f="alpha" value="${Math.round((s.alpha ?? 1)*100)}" min="0" max="100" step="1" title="Stop opacity %"/>
+      <button type="button" class="fbtn" data-f="del" title="Remove stop" style="height:22px;padding:0;${stops.length <= 2 ? 'opacity:0.35' : ''}">−</button>
+    </div>`).join('');
+  listEl.querySelectorAll('.stop-row').forEach(row => {
+    const i = Number(row.dataset.si);
+    row.onclick = () => { activeStopIdx = i; renderStopsUI(cur); updateOverlay(); };
+    row.querySelector('[data-f="pos"]').oninput = e => { stops[i].pos = Number(e.target.value) || 0; if (i===0) cur.gradS0=stops[i].pos; if (i===stops.length-1) cur.gradS1=stops[i].pos; renderStopsUI(cur); render(); };
+    row.querySelector('[data-f="col"]').oninput = e => { stops[i].color = e.target.value; if (i===0) cur.tintColor=e.target.value; if (i===stops.length-1) cur.tintColor2=e.target.value; renderStopsUI(cur); render(); };
+    row.querySelector('[data-f="hex"]').oninput = e => { if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) { stops[i].color = e.target.value; if (i===0) cur.tintColor=e.target.value; if (i===stops.length-1) cur.tintColor2=e.target.value; renderStopsUI(cur); render(); } };
+    row.querySelector('[data-f="alpha"]').oninput = e => { stops[i].alpha = Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100; render(); };
+    row.querySelector('[data-f="del"]').onclick = e => { e.stopPropagation(); if (stops.length <= 2) return; stops.splice(i, 1); activeStopIdx = Math.min(activeStopIdx, stops.length - 1); renderStopsUI(cur); render(); };
+  });
+}
+document.getElementById('btnAddStop').onclick = () => {
+  const cur = getActive(); if (!cur || (cur.type !== 'glass' && cur.type !== 'layerBlur')) return;
+  const stops = ensureStops(cur);
+  if (stops.length >= 6) return;
+  stops.sort((a, b) => a.pos - b.pos);
+  const a = stops[Math.min(activeStopIdx, stops.length - 2)];
+  const b = stops[Math.min(activeStopIdx + 1, stops.length - 1)];
+  const pos = Math.round((a.pos + b.pos) * 0.5);
+  stops.push({ pos, color: sampleStopColor(stops, pos), alpha: 1 });
+  stops.sort((x, y) => x.pos - y.pos);
+  activeStopIdx = stops.findIndex(s => s.pos === pos);
+  renderStopsUI(cur); updateOverlay(); render();
+};
+document.getElementById('btnGradSwap').onclick = () => {
+  const c = getActive(); if (!c || (c.type !== 'glass' && c.type !== 'layerBlur')) return;
+  const stops = ensureStops(c);
+  stops.reverse().forEach(s => { s.pos = 100 - s.pos; });
+  c.tintColor = stops[0].color; c.tintColor2 = stops[stops.length - 1].color;
+  c.gradS0 = stops[0].pos; c.gradS1 = stops[stops.length - 1].pos;
+  syncInspector(); render();
+};
+document.getElementById('btnGradRot').onclick = () => { const c = getActive(); if (c && (c.type==='glass'||c.type==='layerBlur')) { c.gradAngle = ((c.gradAngle ?? 180) + 90) % 360; syncInspector(); render(); } };
+// Interactive inspector gradient bar stop handles
+['gbarDot0', 'gbarDot1'].forEach((id, idx) => {
+  const el = document.getElementById(id);
+  el.onpointerdown = e => {
+    e.stopPropagation();
+    const c = getActive(); if (!c || (c.type !== 'glass' && c.type !== 'layerBlur')) return;
+    const bar = document.getElementById('gradPreviewBar');
+    el.setPointerCapture(e.pointerId);
+    const move = ev => {
+      const r = bar.getBoundingClientRect();
+      const pct = Math.round(Math.max(0, Math.min(100, (ev.clientX - r.left) / Math.max(1, r.width) * 100)));
+      if (idx === 0) c.gradS0 = pct; else c.gradS1 = pct;
+      syncInspector(); render();
+    };
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+  };
+});
+// Pannable gradient guide bar (drag to pan center, OR click/tap along bar to add a new color stop!)
+document.getElementById('gradLineHit').onpointerdown = e => {
+  e.stopPropagation();
+  const c = getActive(); if (!c || (c.type !== 'glass' && c.type !== 'layerBlur')) return;
+  const el = e.currentTarget; el.setPointerCapture(e.pointerId);
+  const [sx, sy] = getWorldPt(e);
+  const cx0 = c.gradCx || 0, cy0 = c.gradCy || 0;
+  let moved = false;
+  const move = ev => {
+    const [wx, wy] = getWorldPt(ev);
+    if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 4) moved = true;
+    if (!moved) return;
+    const rRot = -(c.rot || 0) * Math.PI / 180;
+    const dxw = wx - sx, dyw = wy - sy;
+    const lx = dxw * Math.cos(rRot) - dyw * Math.sin(rRot);
+    const ly = dxw * Math.sin(rRot) + dyw * Math.cos(rRot);
+    c.gradCx = cx0 + lx / Math.max(1, c.w);
+    c.gradCy = cy0 + ly / Math.max(1, c.h);
+    render();
+  };
+  const up = ev => {
+    el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
+    if (!moved) {
+      const stops = ensureStops(c);
+      if (stops.length < 6) {
+        const [wx, wy] = getWorldPt(ev);
+        const rRot = -(c.rot || 0) * Math.PI / 180;
+        const dxw = wx - c.x, dyw = wy - c.y;
+        const lx = dxw * Math.cos(rRot) - dyw * Math.sin(rRot);
+        const ly = dxw * Math.sin(rRot) + dyw * Math.cos(rRot);
+        const nx = lx / Math.max(1, c.w * 0.5) - (c.gradCx || 0) * 2;
+        const ny = ly / Math.max(1, c.h * 0.5) - (c.gradCy || 0) * 2;
+        const ga = (c.gradAngle ?? 180) * Math.PI / 180;
+        const proj = (nx * Math.sin(ga) - ny * Math.cos(ga)) * 100;
+        const pos = Math.round(Math.max(0, Math.min(100, (c.fillType || 'solid') === 'linear' ? (proj * 0.5 + 50) : proj)));
+        stops.push({ pos, color: sampleStopColor(stops, pos), alpha: 1 });
+        stops.sort((a, b) => a.pos - b.pos);
+        activeStopIdx = stops.findIndex(s => s.pos === pos);
+        renderStopsUI(c); updateOverlay(); render();
+      }
+    }
+  };
+  el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+};
+// Perpendicular ellipse handle for Radial & Diamond gradients
+document.getElementById('gDotEll').onpointerdown = e => {
+  e.stopPropagation();
+  const c = getActive(); if (!c || (c.type !== 'glass' && c.type !== 'layerBlur')) return;
+  const el = e.currentTarget; el.setPointerCapture(e.pointerId);
+  const move = ev => {
+    const [wx, wy] = getWorldPt(ev);
+    const rRot = -(c.rot || 0) * Math.PI / 180;
+    const dxw = wx - c.x, dyw = wy - c.y;
+    const lx = dxw * Math.cos(rRot) - dyw * Math.sin(rRot);
+    const ly = dxw * Math.sin(rRot) + dyw * Math.cos(rRot);
+    const nx = lx / Math.max(1, c.w * 0.5) - (c.gradCx || 0) * 2;
+    const ny = ly / Math.max(1, c.h * 0.5) - (c.gradCy || 0) * 2;
+    const ga = (c.gradAngle ?? 180) * Math.PI / 180;
+    const perpDist = Math.abs(nx * Math.cos(ga) + ny * Math.sin(ga));
+    const s1 = Math.max(0.05, (c.gradS1 ?? 100) / 100);
+    c.gradAspect = Math.max(0.05, perpDist / s1);
+    render();
+  };
+  const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+  el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+};
+// Interactive on-canvas gradient guide bar endpoints (syncs BOTH gradS0/S1 AND stops[] uncapped!)
+['gDot0', 'gDot1'].forEach((id, idx) => {
+  const el = document.getElementById(id);
+  el.onpointerdown = e => {
+    e.stopPropagation();
+    const c = getActive(); if (!c || (c.type !== 'glass' && c.type !== 'layerBlur')) return;
+    const stops = ensureStops(c);
+    activeStopIdx = idx === 0 ? 0 : stops.length - 1;
+    el.setPointerCapture(e.pointerId);
+    const move = ev => {
+      const [wx, wy] = getWorldPt(ev);
+      const rRot = -(c.rot || 0) * Math.PI / 180;
+      const dxw = wx - c.x, dyw = wy - c.y;
+      const lx = dxw * Math.cos(rRot) - dyw * Math.sin(rRot);
+      const ly = dxw * Math.sin(rRot) + dyw * Math.cos(rRot);
+      const nx = lx / Math.max(1, c.w * 0.5) - (c.gradCx || 0) * 2;
+      const ny = ly / Math.max(1, c.h * 0.5) - (c.gradCy || 0) * 2;
+      const angDeg = Math.round(((Math.atan2(nx, -ny) * 180 / Math.PI) + 360) % 360);
+      const distPct = Math.round(Math.max(0, Math.hypot(nx, ny) * 100));
+      if ((c.fillType || 'solid') === 'linear') {
+        const ga = (c.gradAngle ?? 180) * Math.PI / 180;
+        const proj = Math.round(((nx * Math.sin(ga) - ny * Math.cos(ga)) * 0.5 + 0.5) * 100);
+        if (idx === 1) { c.gradAngle = angDeg; c.gradS1 = Math.round(50 + Math.hypot(nx, ny) * 50); stops[stops.length - 1].pos = c.gradS1; }
+        else { c.gradS0 = proj; stops[0].pos = proj; }
+      } else {
+        if (idx === 1) { c.gradAngle = angDeg; c.gradS1 = distPct; stops[stops.length - 1].pos = distPct; }
+        else { c.gradS0 = distPct; stops[0].pos = distPct; }
+      }
+      syncInspector(); render();
+    };
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
+  };
+});
+document.getElementById('inTintColor2').oninput = e => { const c = getActive(); if (c && c.type==='glass') { c.tintColor2 = e.target.value; document.getElementById('inTintHex2').value = e.target.value.toUpperCase(); syncInspector(); render(); } };
+document.getElementById('inTintHex2').oninput = e => { const c = getActive(); if (c && c.type==='glass' && /^#[0-9a-fA-F]{6}$/.test(e.target.value)) { c.tintColor2 = e.target.value; document.getElementById('inTintColor2').value = e.target.value; syncInspector(); render(); } };
+document.getElementById('inGradAngle').oninput = e => { const c = getActive(); if (c && (c.type==='glass'||c.type==='layerBlur')) { c.gradAngle = Number(e.target.value) || 0; syncInspector(); render(); } };
+document.getElementById('inTextVal').oninput = e => { const c = getActive(); if (c && c.type==='text') { c.text = e.target.value; c.name = c.text || 'Text'; buildLayerList(); render(); } };
+document.getElementById('inFontSize').oninput = e => { const c = getActive(); if (c && c.type==='text') { c.fontSize = Math.max(8, Number(e.target.value) || 42); render(); } };
+document.getElementById('inTextColor').oninput = e => { const c = getActive(); if (c && c.type==='text') { c.textColor = e.target.value; render(); } };
+document.getElementById('btnAddEffectMenu').onclick = e => { e.stopPropagation(); document.getElementById('effectsMenu').classList.toggle('hidden'); };
+document.querySelectorAll('#effectsMenu [data-eff]').forEach(b => b.onclick = () => {
+  document.getElementById('effectsMenu').classList.add('hidden');
+  const eff = b.dataset.eff, c = getActive();
+  if (eff === 'layerBlur') addLb();
+  else if (eff === 'glass') { if (c && c.type === 'glass') { c.glassOn = true; if (c.tintAlpha >= 0.95) c.tintAlpha = 0.0; syncInspector(); render(); popover.classList.remove('hidden'); lbPopover.classList.add('hidden'); } else addGlass(); }
+  else if (eff === 'innerShadow' && c && c.type === 'glass') { c.uAlpha = Math.max(c.uAlpha || 0, 0.25); c.lAlpha = Math.max(c.lAlpha || 0, 0.20); syncInspector(); render(); }
+  else if (eff === 'dropShadow' && c && c.type === 'glass') { c.shadowAlpha = Math.max(c.shadowAlpha || 0, 0.18); syncInspector(); render(); }
+});
+// Pure-JS dependency-free ZIP builder (STORE + CRC32) for multi-export
+const _crcTbl = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[i] = c >>> 0; }
+  return t;
+})();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = _crcTbl[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function buildZip(files) {
+  const enc = new TextEncoder(), locals = [], centrals = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = f.data instanceof Uint8Array ? f.data : enc.encode(f.data);
+    const crc = crc32(data);
+    const lh = new ArrayBuffer(30 + name.length), lv = new DataView(lh);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true);
+    new Uint8Array(lh, 30).set(name);
+    locals.push(new Uint8Array(lh), data);
+    const ch = new ArrayBuffer(46 + name.length), cv = new DataView(ch);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+    cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
+    new Uint8Array(ch, 46).set(name);
+    centrals.push(new Uint8Array(ch));
+    offset += 30 + name.length + data.length;
+  }
+  const cdSize = centrals.reduce((a, b) => a + b.length, 0);
+  const eocd = new ArrayBuffer(22), ev = new DataView(eocd);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+  return new Blob([...locals, ...centrals, new Uint8Array(eocd)], { type: 'application/zip' });
+}
+async function exportMultiZip() {
+  const targets = getSelected().length ? getSelected() : layers;
+  if (!targets.length) return;
+  const scale = Number(document.getElementById('inExpScale').value) || 1;
+  renderNow();
+  // Union bounding box so ALL selected/grouped elements export stuck together as ONE single element!
+  const minX = Math.min(...targets.map(L => L.x - L.w * 0.5));
+  const minY = Math.min(...targets.map(L => L.y - L.h * 0.5));
+  const maxX = Math.max(...targets.map(L => L.x + L.w * 0.5));
+  const maxY = Math.max(...targets.map(L => L.y + L.h * 0.5));
+  const uw = Math.max(1, maxX - minX), uh = Math.max(1, maxY - minY);
+  const [sx0, sy0] = worldToScreen(minX, minY);
+  const [sx1, sy1] = worldToScreen(maxX, maxY);
+  const cw = Math.max(1, Math.round((sx1 - sx0) * dpr)), ch = Math.max(1, Math.round((sy1 - sy0) * dpr));
+  const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d');
+  tmp.width = Math.max(1, Math.round(uw * scale)); tmp.height = Math.max(1, Math.round(uh * scale));
+  tctx.clearRect(0, 0, tmp.width, tmp.height);
+  tctx.drawImage(canvas, Math.round(sx0 * dpr), Math.round(sy0 * dpr), cw, ch, 0, 0, tmp.width, tmp.height);
+  const slug = (document.getElementById('inProjName')?.value || 'combined').toLowerCase().replace(/[^a-z0-9_-]+/g, '-') || 'combined';
+  const files = [{
+    name: `${slug}.json`,
+    data: JSON.stringify({
+      app: 'uBlur Liquid Glass Studio',
+      version: 2,
+      type: 'ublur-combined-group',
+      bounds: { x: minX + uw * 0.5, y: minY + uh * 0.5, w: uw, h: uh },
+      count: targets.length,
+      formulas: RENDER_FORMULAS,
+      layers: targets.map(serializeLayer),
+    }, null, 2),
+  }];
+  const blob = await new Promise(res => tmp.toBlob(res, 'image/png'));
+  if (blob) files.push({ name: `${slug}.png`, data: new Uint8Array(await blob.arrayBuffer()) });
+  const zip = buildZip(files);
+  const a = document.createElement('a');
+  a.download = `${slug}-combined.zip`;
+  a.href = URL.createObjectURL(zip); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+document.getElementById('btnUndo').onclick = () => {
+  if (!undoStack.length) return;
+  redoStack.push(snapState()); restoreState(undoStack.pop());
+};
+document.getElementById('btnRedo').onclick = () => {
+  if (!redoStack.length) return;
+  undoStack.push(snapState()); restoreState(redoStack.pop());
+};
+
+// Zero-dependency STORE ZIP reader for opening project folders (.zip)
+function readZip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf), dec = new TextDecoder();
+  const out = {};
+  let off = 0;
+  while (off + 30 <= u8.length && dv.getUint32(off, true) === 0x04034b50) {
+    const method = dv.getUint16(off + 8, true);
+    const compSize = dv.getUint32(off + 18, true);
+    const nameLen = dv.getUint16(off + 26, true);
+    const extraLen = dv.getUint16(off + 28, true);
+    const name = dec.decode(u8.subarray(off + 30, off + 30 + nameLen));
+    const start = off + 30 + nameLen + extraLen;
+    if (method === 0) out[name] = u8.subarray(start, start + compSize);
+    off = start + compSize;
+  }
+  return out;
+}
+
+// Local Checkpoints & Project Folder Generation / Retrieval
+const CP_KEY = 'ublur_checkpoints_v1';
+function loadCheckpoints() {
+  try { return JSON.parse(localStorage.getItem(CP_KEY) || '[]'); } catch { return []; }
+}
+function saveCheckpoints(list) {
+  try { localStorage.setItem(CP_KEY, JSON.stringify(list.slice(0, 15))); } catch {}
+}
+function refreshCpSelect(selectId = '') {
+  const sel = document.getElementById('selCp'); if (!sel) return;
+  const list = loadCheckpoints();
+  if (!list.length) { sel.innerHTML = '<option value="">No checkpoints</option>'; return; }
+  sel.innerHTML = list.map(c => `<option value="${c.id}" ${c.id === selectId ? 'selected' : ''}>${c.label} (${c.count}L)</option>`).join('');
+}
+function buildProjectSnapshot(label) {
+  const proj = (document.getElementById('inProjName')?.value || 'ublur-project').trim() || 'ublur-project';
+  return {
+    app: 'uBlur Liquid Glass Studio',
+    version: 2,
+    project: proj,
+    checkpoint: label,
+    timestamp: new Date().toISOString(),
+    canvas: { w: W, h: H, bgMode, view: { ...view } },
+    selectedIds: [...selectedIds],
+    activeLayerId,
+    formulas: RENDER_FORMULAS,
+    layers: layers.map(serializeLayer),
+  };
+}
+function applyProjectSnapshot(snap) {
+  if (!snap) return;
+  pushHistory();
+  if (snap.canvas?.bgMode) {
+    bgMode = snap.canvas.bgMode;
+    document.querySelectorAll('.bg-btn').forEach(b => b.classList.toggle('active', b.dataset.bg === bgMode));
+    uploadBackdrop();
+  }
+  if (snap.canvas?.view) Object.assign(view, snap.canvas.view);
+  if (Array.isArray(snap.layers)) {
+    layers = snap.layers.map(d => deserializeLayer(d));
+  } else if (snap.layer) {
+    layers.push(deserializeLayer(snap.layer));
+  }
+  setSelection(snap.selectedIds || (layers.length ? [layers[layers.length - 1].id] : []), snap.activeLayerId);
+  if (snap.project && document.getElementById('inProjName')) document.getElementById('inProjName').value = snap.project;
+  syncInspector(); render();
+}
+document.getElementById('btnSaveCp').onclick = () => {
+  const ts = new Date().toLocaleTimeString([], { hour12: false });
+  const label = `CP ${ts}`;
+  const id = 'cp_' + Date.now();
+  const list = loadCheckpoints();
+  list.unshift({ id, label, count: layers.length, snapshot: buildProjectSnapshot(label) });
+  saveCheckpoints(list);
+  refreshCpSelect(id);
+};
+document.getElementById('btnRestoreCp').onclick = () => {
+  const id = document.getElementById('selCp').value;
+  const hit = loadCheckpoints().find(c => c.id === id);
+  if (hit?.snapshot) applyProjectSnapshot(hit.snapshot);
+};
+document.getElementById('btnDelCp').onclick = () => {
+  const id = document.getElementById('selCp').value; if (!id) return;
+  saveCheckpoints(loadCheckpoints().filter(c => c.id !== id));
+  refreshCpSelect();
+};
+document.getElementById('btnExportProj').onclick = async () => {
+  const rawName = (document.getElementById('inProjName')?.value || 'ublur-project').trim();
+  const proj = rawName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-|-$/g, '') || 'ublur-project';
+  const tsSlug = new Date().toISOString().replace(/[:.]/g, '-');
+  const snap = buildProjectSnapshot(tsSlug);
+  renderNow();
+  const files = [
+    { name: `${proj}/project.json`, data: JSON.stringify(snap, null, 2) },
+    { name: `${proj}/checkpoints/${tsSlug}.json`, data: JSON.stringify(snap, null, 2) },
+    { name: `${proj}/README.md`, data: `# ${proj}\n\nGenerated by uBlur Liquid Glass Studio.\nOpen \`project.json\` or any file in \`checkpoints/\` (or this \`.zip\`) via **Open Project / Checkpoint** to restore on canvas.\n` },
+  ];
+  layers.forEach((L, idx) => {
+    const slug = (L.name || 'layer').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'layer';
+    files.push({ name: `${proj}/layers/${String(idx).padStart(2, '0')}-${slug}-${L.id}.json`, data: JSON.stringify({ version: 2, zIndex: idx, formulas: RENDER_FORMULAS, layer: serializeLayer(L) }, null, 2) });
+  });
+  const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+  if (blob) files.push({ name: `${proj}/assets/preview.png`, data: new Uint8Array(await blob.arrayBuffer()) });
+  const zip = buildZip(files);
+  const a = document.createElement('a');
+  a.download = `${proj}-project.zip`;
+  a.href = URL.createObjectURL(zip); a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+document.getElementById('btnLoadProj').onclick = () => document.getElementById('projFileIn').click();
+document.getElementById('projFileIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    if (f.name.toLowerCase().endsWith('.zip')) {
+      const entries = readZip(await f.arrayBuffer());
+      const dec = new TextDecoder();
+      const projKey = Object.keys(entries).find(k => k.endsWith('/project.json') || k === 'project.json' || k.endsWith('manifest.json'))
+        || Object.keys(entries).find(k => k.includes('/checkpoints/') && k.endsWith('.json'));
+      if (projKey) applyProjectSnapshot(JSON.parse(dec.decode(entries[projKey])));
+    } else {
+      applyProjectSnapshot(JSON.parse(await f.text()));
+    }
+  } catch (err) {
+    alert('Failed to load project/checkpoint: ' + err.message);
+  }
+  e.target.value = '';
+};
+refreshCpSelect();
+
+document.getElementById('btnExportQuick').onclick = () => {
+  const fmt = document.getElementById('inExpFmt').value;
+  if (fmt === 'zip') { exportMultiZip(); return; }
+  if (fmt === 'json') { document.getElementById('btnExportSet').click(); return; }
+  renderNow();
+  const a = document.createElement('a');
+  a.download = `${(getActive()?.name || 'ublur-canvas').toLowerCase().replace(/[^a-z0-9]+/g,'-')}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+};
+
+let dragState = null, resizeState = null, rotateState = null, panState = null, marqueeState = null, spaceDown = false;
+const marqueeBox = document.getElementById('marqueeBox');
+const snapSvg = document.getElementById('snapSvg');
+function clearGuides() { if (snapSvg) { snapSvg.innerHTML = ''; snapSvg.style.display = 'none'; } }
+function drawGuides(guides) {
+  if (!guides.length) { clearGuides(); return; }
+  const xMark = (sx, sy) => `<path d="M${sx-3} ${sy-3}L${sx+3} ${sy+3}M${sx+3} ${sy-3}L${sx-3} ${sy+3}" stroke="#f24822" stroke-width="1.2" fill="none"/>`;
+  snapSvg.innerHTML = guides.map(g => {
+    const [x1, y1] = worldToScreen(g.x1, g.y1);
+    const [x2, y2] = worldToScreen(g.x2, g.y2);
+    const pts = g.marks.map(([mx, my]) => { const [sx, sy] = worldToScreen(mx, my); return xMark(sx, sy); }).join('');
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f24822" stroke-width="1"/>${pts}`;
+  }).join('');
+  snapSvg.style.display = 'block';
+}
+function computeSnap(x, y, w, h, excludeIds, disabled = false) {
+  if (disabled) { clearGuides(); return { dx: 0, dy: 0 }; }
+  const thr = 6 / Math.max(view.zoom, 0.1);
+  const myXs = [x - w * 0.5, x, x + w * 0.5];
+  const myYs = [y - h * 0.5, y, y + h * 0.5];
+  const refXs = [{ v: W * 0.5, y0: 0, y1: H }];
+  const refYs = [{ v: H * 0.5, x0: 0, x1: W }];
+  for (const o of layers) {
+    if (excludeIds.has(o.id)) continue;
+    const oy0 = o.y - o.h * 0.5, oy1 = o.y + o.h * 0.5;
+    const ox0 = o.x - o.w * 0.5, ox1 = o.x + o.w * 0.5;
+    refXs.push({ v: ox0, y0: oy0, y1: oy1 }, { v: o.x, y0: oy0, y1: oy1 }, { v: ox1, y0: oy0, y1: oy1 });
+    refYs.push({ v: oy0, x0: ox0, x1: ox1 }, { v: o.y, x0: ox0, x1: ox1 }, { v: oy1, x0: ox0, x1: ox1 });
+  }
+  let bestX = null, bestY = null;
+  for (const mx of myXs) for (const r of refXs) {
+    const d = r.v - mx;
+    if (Math.abs(d) <= thr && (!bestX || Math.abs(d) < Math.abs(bestX.d))) bestX = { d, v: r.v, r };
+  }
+  for (const my of myYs) for (const r of refYs) {
+    const d = r.v - my;
+    if (Math.abs(d) <= thr && (!bestY || Math.abs(d) < Math.abs(bestY.d))) bestY = { d, v: r.v, r };
+  }
+  const guides = [];
+  if (bestX) {
+    const ny0 = y - h * 0.5 + (bestY ? bestY.d : 0), ny1 = y + h * 0.5 + (bestY ? bestY.d : 0);
+    const lo = Math.min(ny0, bestX.r.y0), hi = Math.max(ny1, bestX.r.y1);
+    guides.push({ x1: bestX.v, y1: lo, x2: bestX.v, y2: hi, marks: [[bestX.v, ny0], [bestX.v, ny1], [bestX.v, bestX.r.y0], [bestX.v, bestX.r.y1]] });
+  }
+  if (bestY) {
+    const nx0 = x - w * 0.5 + (bestX ? bestX.d : 0), nx1 = x + w * 0.5 + (bestX ? bestX.d : 0);
+    const lo = Math.min(nx0, bestY.r.x0), hi = Math.max(nx1, bestY.r.x1);
+    guides.push({ x1: lo, y1: bestY.v, x2: hi, y2: bestY.v, marks: [[nx0, bestY.v], [nx1, bestY.v], [bestY.r.x0, bestY.v], [bestY.r.x1, bestY.v]] });
+  }
+  drawGuides(guides);
+  return { dx: bestX ? bestX.d : 0, dy: bestY ? bestY.d : 0 };
+}
+window.addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+  if (e.code === 'Space') { spaceDown = true; canvas.style.cursor = 'grab'; return; }
+  if (e.key === 'Enter' && activeTool === 'pen' && penPts.length >= 3) { finishCustomShape(penPts, 'Custom Shape'); return; }
+  if (e.key === 'Escape') { setTool('move'); return; }
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) { if (redoStack.length) { undoStack.push(snapState()); restoreState(redoStack.pop()); } } else { if (undoStack.length) { redoStack.push(snapState()); restoreState(undoStack.pop()); } } return; }
+  if (mod && k === 'y') { e.preventDefault(); if (redoStack.length) { undoStack.push(snapState()); restoreState(redoStack.pop()); } return; }
+  if (mod && k === 's') { e.preventDefault(); document.getElementById(e.shiftKey ? 'btnExportProj' : 'btnSaveCp').click(); return; }
+  if (mod && k === 'o') { e.preventDefault(); document.getElementById('btnLoadProj').click(); return; }
+  if (e.key === 'F2' && activeLayerId) {
+    e.preventDefault();
+    const row = document.querySelector(`.layer-item[data-lid="${activeLayerId}"] .layer-name`);
+    if (row) row.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    return;
+  }
+  if (mod && k === 'g') { e.preventDefault(); document.getElementById(e.shiftKey ? 'btnUngroup' : 'btnGroup').click(); return; }
+  if (mod && k === 'a') { e.preventDefault(); setSelection(layers.map(l => l.id)); syncInspector(); render(); return; }
+  if (mod && k === 'd') { e.preventDefault(); document.getElementById('btnDupLayer').click(); return; }
+  if (mod && k === 'c') { const sel = getSelected(); if (sel.length) { e.preventDefault(); clipLayers = JSON.parse(JSON.stringify(sel)); } return; }
+  if (mod && k === 'v') {
+    if (clipLayers.length) {
+      e.preventDefault(); pushHistory();
+      const ids = clipLayers.map(src => { const c = JSON.parse(JSON.stringify(src)); c.id = 'L' + (nextUid++); c.name = src.name + ' Copy'; c.x += 16; c.y += 16; layers.push(c); return c.id; });
+      setSelection(ids, ids[ids.length - 1]); syncInspector(); render();
+    }
+    return;
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); document.getElementById('btnDelLayer').click(); return; }
+  if (e.key.startsWith('Arrow')) {
+    const sel = getSelected(); if (!sel.length) return;
+    e.preventDefault(); pushHistory();
+    const step = e.shiftKey ? 10 : 1;
+    const dx = e.key === 'ArrowRight' ? step : (e.key === 'ArrowLeft' ? -step : 0);
+    const dy = e.key === 'ArrowDown' ? step : (e.key === 'ArrowUp' ? -step : 0);
+    sel.forEach(l => { l.x += dx; l.y += dy; });
+    syncInspector(); render(); return;
+  }
+  if (e.key === ']') { e.preventDefault(); moveLayer(mod ? 'front' : 'up'); return; }
+  if (e.key === '[') { e.preventDefault(); moveLayer(mod ? 'back' : 'down'); return; }
+  if (e.shiftKey && k === '1') { fitView(); render(); return; }
+  if (e.shiftKey && k === '0') { view.zoom = 1; render(); return; }
+  if (e.key === '=' || e.key === '+') { view.zoom = Math.max(0.02, view.zoom * 1.2); render(); return; }
+  if (e.key === '-') { view.zoom = Math.max(0.02, view.zoom / 1.2); render(); return; }
+  if (mod) return;
+  if (k === 'v') setTool('move');
+  else if (k === 'h') setTool('hand');
+  else if (k === 'k') setTool('scale');
+  else if (k === 'r') setTool('rect');
+  else if (k === 'o') setTool('ellipse');
+  else if (k === 'l') setTool(e.shiftKey ? 'arrow' : 'line');
+  else if (k === 'p') setTool(e.shiftKey ? 'pencil' : 'pen');
+  else if (k === 't') setTool('text');
+});
+window.addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; if (!panState) canvas.style.cursor = 'default'; } });
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const r = canvas.getBoundingClientRect();
+  const sx = e.clientX - r.left, sy = e.clientY - r.top;
+  if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+    const [wx, wy] = screenToWorld(sx, sy);
+    const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.008 : 0.002));
+    view.zoom = Math.max(0.02, view.zoom * factor); // unlimited zoom in, safe floor out
+    view.x = wx - (sx - viewW * 0.5) / view.zoom;
+    view.y = wy - (sy - viewH * 0.5) / view.zoom;
+  } else {
+    view.x += e.deltaX / view.zoom;
+    view.y += e.deltaY / view.zoom;
+  }
+  render();
+}, { passive: false });
+
+document.querySelectorAll('.sel-handle, .sel-edge').forEach(hEl => {
   hEl.onpointerdown = e => {
     e.stopPropagation();
     const cur = getActive(); if (!cur) return;
-    const r = canvas.getBoundingClientRect();
-    resizeState = { h: hEl.dataset.h, sx: (e.clientX - r.left)*(W/r.width), sy: (e.clientY - r.top)*(H/r.height), w0: cur.w, h0: cur.h, x0: cur.x, y0: cur.y };
+    const [sx, sy] = getWorldPt(e);
+    resizeState = { h: hEl.dataset.h, sx, sy, w0: cur.w, h0: cur.h, x0: cur.x, y0: cur.y };
     hEl.setPointerCapture(e.pointerId);
   };
 });
+document.querySelectorAll('.sel-rot').forEach(rEl => {
+  rEl.onpointerdown = e => {
+    e.stopPropagation();
+    const cur = getActive(); if (!cur) return;
+    const [sx, sy] = getWorldPt(e);
+    rotateState = { startAngle: Math.atan2(sy - cur.y, sx - cur.x), rot0: cur.rot || 0 };
+    rEl.setPointerCapture(e.pointerId);
+  };
+});
 
+// Interactive uBlur on-canvas parametric dot drags (Radius / Ratio / Count)
+let dotDrag = null;
+const dotBadge = document.getElementById('dotBadge');
+['dotRadius', 'dotRatio', 'dotCount'].forEach(id => {
+  const el = document.getElementById(id);
+  el.onpointerdown = e => {
+    e.stopPropagation();
+    const cur = getActive(); if (!cur) return;
+    dotDrag = { mode: id, cur, sx: e.clientX, sy: e.clientY, r0: cur.r || 0, rat0: cur.starRatio ?? 0.44, cnt0: cur.polyCount ?? (cur.shapeKind === 'star' ? 5 : 3) };
+    el.setPointerCapture(e.pointerId);
+  };
+  el.onpointermove = e => {
+    if (!dotDrag || dotDrag.mode !== id) return;
+    e.stopPropagation();
+    const { cur } = dotDrag;
+    const [wx, wy] = getWorldPt(e);
+    const rad = Math.max(10, Math.min(cur.w, cur.h) * 0.46);
+    const distC = Math.hypot(wx - cur.x, wy - cur.y);
+    let label = '';
+    if (id === 'dotRadius') {
+      const maxR = Math.round(Math.min(cur.w, cur.h) * 0.5);
+      cur.r = Math.max(0, Math.min(maxR, Math.round(cur.shapeKind === 'rect' ? (dotDrag.r0 + (e.clientY - dotDrag.sy) / view.zoom) : ((rad - distC) * 1.15))));
+      document.getElementById('inR').value = cur.r;
+      label = `Radius ${cur.r}`;
+    } else if (id === 'dotRatio') {
+      cur.starRatio = Math.max(0.15, Math.min(0.95, distC / rad));
+      document.getElementById('inStarRatio').value = Math.round(cur.starRatio * 100);
+      label = `Ratio ${Math.round(cur.starRatio * 100)}%`;
+    } else if (id === 'dotCount') {
+      cur.polyCount = Math.max(3, Math.min(24, Math.round(dotDrag.cnt0 + (e.clientX - dotDrag.sx) / 14)));
+      document.getElementById('inPolyCount').value = cur.polyCount;
+      label = `Count ${cur.polyCount}`;
+    }
+    dotBadge.textContent = label;
+    dotBadge.style.left = el.style.left; dotBadge.style.top = el.style.top; dotBadge.style.display = 'block';
+    render();
+  };
+  el.onpointerup = () => { dotDrag = null; dotBadge.style.display = 'none'; };
+});
+
+canvas.ondblclick = () => { if (activeTool === 'pen' && penPts.length >= 3) finishCustomShape(penPts, 'Custom Shape'); };
 canvas.onpointerdown = e => {
-  if (resizeState) return;
-  const r = canvas.getBoundingClientRect();
-  const x = (e.clientX - r.left)*(W/r.width), y = (e.clientY - r.top)*(H/r.height);
+  if (resizeState || rotateState) return;
+  if (spaceDown || activeTool === 'hand' || e.button === 1) {
+    panState = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y };
+    canvas.style.cursor = 'grabbing';
+    return;
+  }
+  const [x, y] = getWorldPt(e);
+  if (activeTool === 'pen') {
+    if (penPts.length >= 3) {
+      const [sx0, sy0] = worldToScreen(penPts[0][0], penPts[0][1]);
+      const [sx, sy] = worldToScreen(x, y);
+      if (Math.hypot(sx - sx0, sy - sy0) < 12) { finishCustomShape(penPts, 'Custom Shape'); return; }
+    }
+    penPts.push([x, y]); renderDrawPreview([x, y]); return;
+  }
+  if (activeTool === 'pencil') { pencilPts = [[x, y]]; renderDrawPreview(); return; }
+  if (activeTool === 'text') {
+    const L = { id: 'L' + (nextUid++), type: 'text', name: 'Text', text: 'Liquid Glass', fontSize: 44, textColor: '#ffffff', x, y, w: 240, h: 56, r: 0, rot: 0, layerOp: 1 };
+    layers.push(L); activeLayerId = L.id; setTool('move'); syncInspector(); render(); return;
+  }
+  if (['rect','ellipse','polygon','star','line','arrow'].includes(activeTool)) {
+    const isLine = activeTool === 'line' || activeTool === 'arrow';
+    const L = makeGlassLayer({
+      name: activeTool[0].toUpperCase() + activeTool.slice(1),
+      x, y, w: 12, h: isLine ? 6 : 12,
+      r: activeTool === 'rect' ? 0 : 0,
+      overrides: { shapeKind: isLine ? 'rect' : activeTool, glassOn: false, tintColor: '#d9d9d9', tintAlpha: 1.0, strokeAlpha: isLine ? 0.9 : 0, strokeW: isLine ? 3 : 1 },
+    });
+    layers.push(L); activeLayerId = L.id;
+    shapeDrag = { x0: x, y0: y, L, isLine };
+    syncInspector(); render(); return;
+  }
   // Hit-test topmost layer first
   let hit = null;
   for (let i = layers.length - 1; i >= 0; i--) {
@@ -1388,15 +3017,60 @@ canvas.onpointerdown = e => {
     if (Math.abs(x - L.x) <= L.w * 0.5 && Math.abs(y - L.y) <= L.h * 0.5) { hit = L; break; }
   }
   if (hit) {
-    activeLayerId = hit.id;
-    dragState = { dx: hit.x - x, dy: hit.y - y };
+    if (e.shiftKey) {
+      const next = new Set(selectedIds);
+      if (next.has(hit.id)) next.delete(hit.id); else next.add(hit.id);
+      setSelection([...next], hit.id);
+    } else if (!selectedIds.has(hit.id)) {
+      setSelection([hit.id], hit.id);
+    } else {
+      activeLayerId = hit.id;
+    }
+    pushHistory();
+    dragState = { sx: x, sy: y, items: getSelected().map(l => ({ l, x0: l.x, y0: l.y })) };
+    syncInspector(); render();
+  } else {
+    if (!e.shiftKey) setSelection([]);
+    marqueeState = { x0: x, y0: y, sx0: e.clientX, sy0: e.clientY, base: new Set(e.shiftKey ? selectedIds : []) };
     syncInspector(); render();
   }
 };
 window.onpointermove = e => {
-  const r = canvas.getBoundingClientRect();
-  const x = (e.clientX - r.left)*(W/r.width), y = (e.clientY - r.top)*(H/r.height);
+  if (panState) {
+    view.x = panState.vx - (e.clientX - panState.sx) / view.zoom;
+    view.y = panState.vy - (e.clientY - panState.sy) / view.zoom;
+    render(); return;
+  }
+  const [x, y] = getWorldPt(e);
+  if (activeTool === 'pen' && penPts.length) { renderDrawPreview([x, y]); return; }
+  if (activeTool === 'pencil' && pencilPts.length) {
+    const last = pencilPts[pencilPts.length - 1];
+    if (Math.hypot(x - last[0], y - last[1]) > 4 / view.zoom) { pencilPts.push([x, y]); renderDrawPreview(); }
+    return;
+  }
+  if (shapeDrag) {
+    const { x0, y0, L, isLine } = shapeDrag;
+    if (isLine) {
+      L.x = (x0 + x) * 0.5; L.y = (y0 + y) * 0.5;
+      L.w = Math.max(12, Math.hypot(x - x0, y - y0)); L.h = 6;
+      L.rot = Math.atan2(y - y0, x - x0) * 180 / Math.PI;
+    } else {
+      L.x = (x0 + x) * 0.5; L.y = (y0 + y) * 0.5;
+      L.w = Math.max(12, Math.abs(x - x0)); L.h = Math.max(12, Math.abs(y - y0));
+    }
+    syncInspector(); render(); return;
+  }
   const cur = getActive();
+  if (rotateState && cur) {
+    const dDeg = (Math.atan2(y - cur.y, x - cur.x) - rotateState.startAngle) * 180 / Math.PI;
+    let rot = rotateState.rot0 + dDeg;
+    if (e.shiftKey) rot = Math.round(rot / 15) * 15;
+    rot = ((rot + 180) % 360 + 360) % 360 - 180;
+    cur.rot = Math.round(rot * 10) / 10;
+    document.getElementById('inRot').value = Math.round(cur.rot);
+    document.getElementById('selBadge').textContent = `${Math.round(cur.rot)}°`;
+    render(); return;
+  }
   if (resizeState && cur) {
     const dx = x - resizeState.sx, dy = y - resizeState.sy, h = resizeState.h;
     const sx = h.includes('e') ? 1 : (h.includes('w') ? -1 : 0);
@@ -1417,17 +3091,93 @@ window.onpointermove = e => {
     }
     buildLayerList(); render(); return;
   }
-  if (dragState && cur) {
-    cur.x = x + dragState.dx; cur.y = y + dragState.dy;
-    document.getElementById('inX').value = Math.round(cur.x);
-    document.getElementById('inY').value = Math.round(cur.y);
+  if (marqueeState) {
+    const mx = Math.min(marqueeState.sx0, e.clientX), my = Math.min(marqueeState.sy0, e.clientY);
+    const mw = Math.abs(e.clientX - marqueeState.sx0), mh = Math.abs(e.clientY - marqueeState.sy0);
+    if (mw > 3 || mh > 3) {
+      marqueeBox.style.display = 'block';
+      marqueeBox.style.left = `${mx}px`; marqueeBox.style.top = `${my}px`;
+      marqueeBox.style.width = `${mw}px`; marqueeBox.style.height = `${mh}px`;
+      const wx0 = Math.min(marqueeState.x0, x), wx1 = Math.max(marqueeState.x0, x);
+      const wy0 = Math.min(marqueeState.y0, y), wy1 = Math.max(marqueeState.y0, y);
+      const next = new Set(marqueeState.base);
+      for (const l of layers) {
+        if (l.x + l.w * 0.5 >= wx0 && l.x - l.w * 0.5 <= wx1 && l.y + l.h * 0.5 >= wy0 && l.y - l.h * 0.5 <= wy1) next.add(l.id);
+      }
+      setSelection([...next]);
+      buildLayerList(); render();
+    }
+    return;
+  }
+  if (dragState && dragState.items.length) {
+    const dx = x - dragState.sx, dy = y - dragState.sy;
+    const lead = dragState.items[0];
+    const ex = new Set(dragState.items.map(it => it.l.id));
+    const snap = computeSnap(lead.x0 + dx, lead.y0 + dy, lead.l.w, lead.l.h, ex, e.altKey);
+    dragState.items.forEach(({ l, x0, y0 }) => { l.x = x0 + dx + snap.dx; l.y = y0 + dy + snap.dy; });
+    if (cur) {
+      document.getElementById('inX').value = Math.round(cur.x);
+      document.getElementById('inY').value = Math.round(cur.y);
+    }
     render();
   }
 };
-window.onpointerup = () => { dragState = null; resizeState = null; };
-window.addEventListener('resize', updateOverlay);
+window.onpointerup = () => {
+  if (activeTool === 'pencil' && pencilPts.length >= 3) finishCustomShape(pencilPts, 'Drawn Shape');
+  if (shapeDrag) { shapeDrag = null; setTool('move'); }
+  dragState = null; resizeState = null; rotateState = null; panState = null;
+  clearGuides();
+  if (marqueeState) { marqueeState = null; marqueeBox.style.display = 'none'; syncInspector(); }
+  canvas.style.cursor = spaceDown || activeTool === 'hand' ? 'grab' : 'default';
+};
+window.addEventListener('resize', () => { resizeViewport(); render(); });
 
-uploadBackdrop(); syncInspector(); render();
+// uBlur-style horizontal drag-scrubbing on all number inputs & labels (ew-resize cursor)
+(function initNumScrub() {
+  let scrub = null;
+  document.addEventListener('pointerdown', e => {
+    const t = e.target;
+    let inp = null;
+    if (t.matches('input[type=number]') && document.activeElement !== t) {
+      inp = t;
+    } else if (t.matches('.field span.k')) {
+      inp = t.closest('.field')?.querySelector('input[type=number]');
+    } else if (t.matches('.fg-row label')) {
+      inp = t.closest('.fg-row')?.querySelector('input[type=number]');
+    }
+    if (!inp) return;
+    const step = Number(inp.step) || 1;
+    const min = inp.min !== '' ? Number(inp.min) : -Infinity;
+    const max = inp.max !== '' ? Number(inp.max) : Infinity;
+    const span = (isFinite(min) && isFinite(max)) ? (max - min) : 0;
+    const speed = span > 0 ? Math.max(step * 1.2, span / 100) : Math.max(step * 2, 2);
+    scrub = { inp, startX: e.clientX, startVal: Number(inp.value) || 0, step, min, max, speed, moved: false };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!scrub) return;
+    const dx = e.clientX - scrub.startX;
+    if (!scrub.moved && Math.abs(dx) < 2) return;
+    if (!scrub.moved) { scrub.moved = true; document.body.style.userSelect = 'none'; }
+    e.preventDefault();
+    const mult = e.shiftKey ? 4 : (e.altKey ? 0.15 : 1);
+    const raw = scrub.startVal + dx * scrub.speed * mult;
+    const snapped = Math.round(raw / scrub.step) * scrub.step;
+    const dec = (String(scrub.step).split('.')[1] || '').length;
+    const val = Math.max(scrub.min, Math.min(scrub.max, Number(snapped.toFixed(Math.max(dec, e.altKey ? 2 : 0)))));
+    scrub.inp.value = val;
+    scrub.inp.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  window.addEventListener('pointerup', () => {
+    if (scrub?.moved) {
+      document.body.style.userSelect = '';
+      const i = scrub.inp;
+      setTimeout(() => i.blur(), 0);
+    }
+    scrub = null;
+  });
+})();
+
+resizeViewport(); fitView(); uploadBackdrop(); syncInspector(); render();
 </script>
 </body>
 </html>
