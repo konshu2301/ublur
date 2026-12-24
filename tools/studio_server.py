@@ -36,80 +36,62 @@ def apply_to_pc(payload):
     active = payload.get("set") or {}
     sets = payload.get("sets") or {}
 
-    # 1. Update FrostBlur shader from active set optics
-    if LIVE_SHADER.exists() and active:
+    # 1. Regenerate k_glass_presets[] in rounded-blur-effect.c (Classic + Figma Glass mode)
+    preset_order = [
+        "qs_media", "qs_slider", "qs_toggle", "qs_sys", "qs_card",
+        "dock", "window", "menu", "modal", "folder",
+        "switcher", "notif", "osd", "cal_events",
+    ]
+    if LIVE_SHADER.exists() and sets:
         s = LIVE_SHADER.read_text()
-        ior_c = float(active.get("iorCenter", 1.63))
-        ior_sp = float(active.get("iorSpread", 0.30))
-        taps = [ior_c + ior_sp * (i - 3) / 6.0 for i in range(7)]
-
-        hx = (active.get("tintColor") or "#ffffff").lstrip("#")
-        try:
-            tr, tg, tb = int(hx[0:2], 16) / 255.0, int(hx[2:4], 16) / 255.0, int(hx[4:6], 16) / 255.0
-        except Exception:
-            tr, tg, tb = 1.0, 1.0, 1.0
-        ta = float(active.get("tintAlpha", 0.04))
-
-        w_rim = float(active.get("whiteRim", 0.46))
-        w_wid = max(0.2, float(active.get("whiteRimWidth", 1.0)))
-        w_sp = max(0.001, float(active.get("whiteRimSpread", 0.73)))
-        prism = float(active.get("prismTint", 0.12))
-
-        b_rim = float(active.get("blackRim", 0.16))
-        b_wid = max(0.2, float(active.get("blackRimWidth", 1.15)))
-        b_sp = float(active.get("blackRimSpread", 1.10))
-
-        u_col = 0.0 if active.get("uMode") == "black" else 1.0
-        u_alpha = float(active.get("uAlpha", 0.21))
-        u_x = float(active.get("uX", -7.0))
-        u_y = float(active.get("uY", 42.0))
-        u_half_b = max(0.5, float(active.get("uBlur", 70.0))) * 0.5
-        u_sp = float(active.get("uSpread", -41.0))
-
-        l_col = 0.0 if active.get("lMode") == "black" else 1.0
-        l_alpha = float(active.get("lAlpha", 0.22))
-        l_x = float(active.get("lX", 2.0))
-        l_y = float(active.get("lY", -40.0))
-        l_half_b = max(0.5, float(active.get("lBlur", 42.0))) * 0.5
-        l_sp = float(active.get("lSpread", -43.0))
-
-        subs = [
-            (r"(#define FB_FROST_RADIUS\s+)[0-9.]+f", rf"\g<1>{float(active.get('frost', 4.0)):.2f}f"),
-            (r"(halfMin \* )[0-9.]+(,\s*2\.0,\s*min\(halfMin,\s*)[0-9.]+(\))",
-             rf"\g<1>{float(active.get('depthRatio', 0.42)):.2f}\g<2>{float(active.get('maxDepth', 42)):.1f}\g<3>"),
-            (r"(pow\(1\.0 - u,\s*)[0-9.]+(\))", rf"\g<1>{float(active.get('slopePow', 4.10)):.2f}\g<2>"),
-            (r"(n2 \* rInv \* )[0-9.]+", rf"\g<1>{float(active.get('slopeGain', 1.02)):.2f}"),
-            (r"(scale = \()[0-9.]+( \* u_glass\))", rf"\g<1>{float(active.get('thick', 140)):.1f}\g<2>"),
-            (r"(mix\(col, vec3\()[0-9., ]+(\) \* a, )[0-9.]+( \* u_glass\))",
-             rf"\g<1>{tr:.3f}, {tg:.3f}, {tb:.3f}\g<2>{ta:.2f}\g<3>"),
-            (r"(float wRim = \(1\.0 - smoothstep\(0\.0, )[0-9.]+(, abs\(dist \+ )[0-9.]+(\)\)\) \* )[0-9.]+",
-             rf"\g<1>{w_wid:.2f}\g<2>{w_wid * 0.5:.2f}\g<3>{w_rim:.2f}"),
-            (r"(1\.0 - abs\(n2\.y\)\) / )[0-9.]+", rf"\g<1>{w_sp:.3f}"),
-            (r"(1\.0 \+ )[0-9.]+( \* n2\.x, 1\.0, 1\.0 - )[0-9.]+( \* n2\.x)",
-             rf"\g<1>{prism:.2f}\g<2>{prism:.2f}\g<3>"),
-            (r"(float sdU = fb_sd_round_rect\(lp - vec2\()-?[0-9.]+,\s*-?[0-9.]+(\), halfS - vec2\()-?[0-9.]+(\), max\(0\.0, rEff [+-] )[0-9.]+(\)\);)",
-             rf"\g<1>{u_x:.1f}, {u_y:.1f}\g<2>{u_sp:.1f}\g<3>{abs(u_sp):.1f}\g<4>"),
-            (r"(float mU = smoothstep\(-)[0-9.]+,\s*[0-9.]+(, sdU\) \* )[0-9.]+",
-             rf"\g<1>{u_half_b:.1f}, {u_half_b:.1f}\g<2>{u_alpha:.2f}"),
-            (r"(col = mix\(col, vec3\()[0-9.]+(\), mU\);)",
-             rf"\g<1>{u_col:.1f}\g<2>"),
-            (r"(float sdL = fb_sd_round_rect\(lp - vec2\()-?[0-9.]+,\s*-?[0-9.]+(\), halfS - vec2\()-?[0-9.]+(\), max\(0\.0, rEff [+-] )[0-9.]+(\)\);)",
-             rf"\g<1>{l_x:.1f}, {l_y:.1f}\g<2>{l_sp:.1f}\g<3>{abs(l_sp):.1f}\g<4>"),
-            (r"(float mL = smoothstep\(-)[0-9.]+,\s*[0-9.]+(, sdL\) \* )[0-9.]+",
-             rf"\g<1>{l_half_b:.1f}, {l_half_b:.1f}\g<2>{l_alpha:.2f}"),
-            (r"(col = mix\(col, vec3\()[0-9.]+(\) \* a, mL\);)",
-             rf"\g<1>{l_col:.1f}\g<2>"),
-            (r"(float bDist = abs\(dist - )[0-9.]+( \* 0\.25\);)", rf"\g<1>{b_wid:.2f}\g<2>"),
-            (r"(float bCore = 1\.0 - smoothstep\(0\.0, )[0-9.]+(, bDist\);)", rf"\g<1>{b_wid:.2f}\g<2>"),
-            (r"(float bEdge = 1\.0 - smoothstep\(0\.0, )[0-9.]+(, bDist\);)", rf"\g<1>{b_wid + b_sp:.2f}\g<2>"),
-            (r"(float bRim = mix\(bCore, bEdge, 0\.55\) \* )[0-9.]+", rf"\g<1>{b_rim:.2f}"),
-        ]
-        for idx, ior_val in enumerate(taps):
-            subs.append((rf"(off{idx} = refract\(I, N, 1\.0 / )[0-9.]+(\))", rf"\g<1>{ior_val:.4f}\g<2>"))
-        for pat, rep in subs:
-            s = re.sub(pat, rep, s)
-        LIVE_SHADER.write_text(s)
-        logs.append("Updated rounded-blur-effect.c")
+        lines = ["static const FbGlassPreset k_glass_presets[] = {"]
+        for idx, pid in enumerate(preset_order):
+            p = sets.get(pid) or active or {}
+            hx = (p.get("tintColor") or "#ffffff").lstrip("#")
+            try:
+                tr, tg, tb = int(hx[0:2], 16) / 255.0, int(hx[2:4], 16) / 255.0, int(hx[4:6], 16) / 255.0
+            except Exception:
+                tr, tg, tb = 1.0, 1.0, 1.0
+            ta = float(p.get("tintAlpha", 0.04))
+            is_f = bool(p.get("figmaMode", False))
+            f_ang = float(p.get("figmaLightAngle", -45.0))
+            f_int = float(p.get("figmaLightIntensity", 60.0)) / 100.0
+            f_ref = float(p.get("figmaRefraction", 100.0)) / 100.0
+            f_dep = float(p.get("figmaDepth", 48.0))
+            f_dsp = float(p.get("figmaDispersion", 100.0)) / 100.0
+            f_fr = float(p.get("figmaFrost", 0.0)) * 0.24
+            f_spl = float(p.get("figmaSplay", 0.0)) / 100.0
+            frost = f_fr if is_f else float(p.get("frost", 4.0))
+            u_col = 0.0 if p.get("uMode") == "black" else 1.0
+            l_col = 0.0 if p.get("lMode") == "black" else 1.0
+            lines.append(f"  /* {idx:2d}: {pid} */")
+            lines.append(
+                "  { "
+                f"{frost:.2f}f, "
+                f"{{ {float(p.get('depthRatio', 0.42)):.3f}f, {float(p.get('maxDepth', 42.0)):.2f}f, {float(p.get('slopePow', 4.10)):.3f}f, {float(p.get('slopeGain', 1.02)):.3f}f }}, "
+                f"{{ {float(p.get('thick', 140.0)):.2f}f, {float(p.get('iorCenter', 1.63)):.4f}f, {float(p.get('iorSpread', 0.30)) / 6.0:.5f}f, {frost:.2f}f }}, "
+                f"{{ {tr:.4f}f, {tg:.4f}f, {tb:.4f}f, {ta:.3f}f }}, "
+                f"{{ {float(p.get('whiteRim', 0.46)):.3f}f, {max(0.2, float(p.get('whiteRimWidth', 1.0))):.3f}f, {max(0.001, float(p.get('whiteRimSpread', 0.73))):.3f}f, {float(p.get('prismTint', 0.12)):.3f}f }}, "
+                f"{{ {float(p.get('blackRim', 0.16)):.3f}f, {max(0.2, float(p.get('blackRimWidth', 1.15))):.3f}f, {max(0.0, float(p.get('blackRimSpread', 1.10))):.3f}f, 0.0f }}, "
+                f"{{ {float(p.get('uX', -7.0)):.2f}f, {float(p.get('uY', 42.0)):.2f}f, {max(0.5, float(p.get('uBlur', 70.0))) * 0.5:.2f}f, {float(p.get('uSpread', -41.0)):.2f}f }}, "
+                f"{{ {u_col:.1f}f, {float(p.get('uAlpha', 0.0)):.3f}f, 0.0f, 0.0f }}, "
+                f"{{ {float(p.get('lX', 2.0)):.2f}f, {float(p.get('lY', -40.0)):.2f}f, {max(0.5, float(p.get('lBlur', 42.0))) * 0.5:.2f}f, {float(p.get('lSpread', -43.0)):.2f}f }}, "
+                f"{{ {l_col:.1f}f, {float(p.get('lAlpha', 0.0)):.3f}f, 0.0f, 0.0f }}, "
+                f"{{ {1.0 if is_f else 0.0:.1f}f, {f_ang:.1f}f, {f_int:.3f}f, {f_spl:.3f}f }}, "
+                f"{{ {f_dep:.2f}f, {f_ref:.3f}f, {f_dsp:.3f}f, {f_fr:.2f}f }} "
+                "},"
+            )
+        lines.append("};")
+        s_new, n = re.subn(
+            r"static const FbGlassPreset k_glass_presets\[\]\s*=\s*\{.*?\n\};",
+            "\n".join(lines),
+            s,
+            flags=re.S,
+        )
+        if n != 1:
+            return False, f"Failed to update k_glass_presets[] (matched {n})"
+        LIVE_SHADER.write_text(s_new)
+        logs.append("Updated k_glass_presets[] in rounded-blur-effect.c")
 
     # 2. Update extension.js per-set constants
     if LIVE_EXT_JS.exists() and sets:

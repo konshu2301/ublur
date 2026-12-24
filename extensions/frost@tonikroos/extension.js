@@ -38,39 +38,39 @@ try {
 
 const APPS = /^(org\.gnome\.|net\.nokyan\.Resources|com\.tonikroos\.devswitch|thunar)/i;
 const RADIUS = 6;
-const BRIGHTNESS = 0.80;
+const BRIGHTNESS = 1.00;
 const CORNER_RADIUS = 32;
 const CORNER_SMOOTHING = 0.60;
 
 const DOCK_RADIUS = 6;
-const DOCK_BRIGHTNESS = 0.80;
+const DOCK_BRIGHTNESS = 1.00;
 const DOCK_CORNER_RADIUS = 27;
 const DOCK_SMOOTH = 1.00;
 
 const QS_RADIUS = 7;
-const QS_BRIGHTNESS = 0.78;
+const QS_BRIGHTNESS = 1.00;
 const QS_SLIDER_RADIUS = 35;   // 0.37 * 72 (row height)
 const QS_SLIDER_SMOOTH = 0.60;
 const QS_SLIDER_BLUR = 4;
-const QS_SLIDER_BRIGHT = 0.78;
+const QS_SLIDER_BRIGHT = 1.00;
 const QS_MEDIA_RADIUS = 35;    // 0.22 * 160 (2u + gap)
 const QS_MEDIA_SMOOTH = 0.60;
 const QS_MEDIA_BLUR = 4;
-const QS_MEDIA_BRIGHT = 0.78;
+const QS_MEDIA_BRIGHT = 1.00;
 const QS_TOGGLE_RADIUS = 35;
 const QS_TOGGLE_SMOOTH = 0.60;
 const QS_TOGGLE_BLUR = 4;
-const QS_TOGGLE_BRIGHT = 0.78;
+const QS_TOGGLE_BRIGHT = 1.00;
 const QS_SYS_RADIUS = 35;
 const QS_SYS_SMOOTH = 0.60;
 const QS_SYS_BLUR = 4;
-const QS_SYS_BRIGHT = 0.78;
+const QS_SYS_BRIGHT = 1.00;
 const QS_CARD_RADIUS = 20;
 const QS_CARD_SMOOTH = 0.60;
 const QS_CARD_BLUR = 4;
-const QS_CARD_BRIGHT = 0.78;
+const QS_CARD_BRIGHT = 1.00;
 const MENU_RADIUS = 10;
-const MENU_BRIGHTNESS = 0.80;
+const MENU_BRIGHTNESS = 1.00;
 const MENU_CORNER_RADIUS = 27;
 const MENU_SMOOTH = 1.00;
 const MODAL_RADIUS = 24;
@@ -163,7 +163,7 @@ export default class FrostExtension extends Extension {
             const card = dialog?._viewBox;
             if (!card || this._folderBlurs.has(card))
                 return;
-            const effect = makeBlur(10, 0.8, FOLDER_RADIUS, FOLDER_SMOOTH, 1.0, GLASS_PRESET.folder);
+            const effect = makeBlur(10, 1.0, FOLDER_RADIUS, FOLDER_SMOOTH, 1.0, GLASS_PRESET.folder);
             card.add_effect(effect);
             this._folderBlurs.set(card, effect);
             card.connect('destroy', () => this._folderBlurs?.delete(card));
@@ -210,6 +210,15 @@ export default class FrostExtension extends Extension {
                         isDate ? CAL_CORNER_RADIUS : MENU_CORNER_RADIUS,
                         isDate ? CAL_SMOOTH : MENU_SMOOTH,
                         isDate ? GLASS_PRESET.cal_events : GLASS_PRESET.menu);
+                    if (isDate) {
+                        const blurMessages = actor => {
+                            if (!actor) return;
+                            if (actor.has_style_class_name?.('message'))
+                                blurCard(actor, MENU_RADIUS, MENU_BRIGHTNESS, NOTIF_RADIUS, NOTIF_SMOOTH, GLASS_PRESET.notif);
+                            actor.get_children?.().forEach(blurMessages);
+                        };
+                        blurMessages(this.box);
+                    }
                 }
                 return original.apply(this, args);
             });

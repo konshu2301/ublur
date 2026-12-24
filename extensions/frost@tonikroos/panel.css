@@ -27,7 +27,7 @@
    0.5px ring rgba(0,0,0,.25), glass inset shadows #808080 2.5px / #161616 16px */
 #dashtodockContainer .dash-background {
   border-radius: 27px !important;
-  background-color: rgba(34, 34, 38, 0.12) !important;
+  background-color: transparent !important;
   border: none !important;
   box-shadow: 0 5px 33px -16px rgba(0, 0, 0, 0.07) !important;
 }
@@ -72,7 +72,7 @@
 /* System row: battery pill + circular action buttons */
 .quick-settings .quick-settings-system-item .power-item,
 .quick-settings .quick-settings-system-item .power-item:insensitive {
-  background-color: rgba(44, 44, 48, 0.12) !important;
+  background-color: transparent !important;
   color: white !important;
   border-radius: 9999px !important;
   border: none !important;
@@ -102,7 +102,7 @@
 }
 
 .quick-settings .quick-settings-system-item .icon-button {
-  background-color: rgba(44, 44, 48, 0.12) !important;
+  background-color: transparent !important;
   color: white !important;
   border-radius: 9999px !important;
   border: none !important;
@@ -120,7 +120,7 @@
 
 /* Sliders: rounded squircle glass cards */
 .quick-settings .quick-slider {
-  background-color: rgba(44, 44, 48, 0.12) !important;
+  background-color: transparent !important;
   color: white !important;
   border-radius: 35px !important;
   border: none !important;
@@ -162,7 +162,7 @@
 /* Toggle pills */
 .quick-settings .quick-toggle,
 .quick-settings .quick-toggle-has-menu {
-  background-color: rgba(44, 44, 48, 0.12) !important;
+  background-color: transparent !important;
   color: white !important;
   border-radius: 9999px !important;
   border: none !important;
@@ -283,7 +283,7 @@
 
 /* Submenus & other Shell squircle glass cards */
 .quick-settings .background-apps-quick-toggle {
-  background-color: rgba(44, 44, 48, 0.12) !important;
+  background-color: transparent !important;
   border-radius: 9999px !important;
   box-shadow: none !important;
   min-width: 0 !important;
@@ -300,10 +300,10 @@
 
 .quick-toggle-menu,
 .popup-menu-content {
-  background-color: rgba(44, 44, 48, 0.12) !important;
-  border-radius: 24px !important;
+  background-color: transparent !important;
+  border-radius: 27px !important;
   border: none !important;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.35) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35) !important;
 }
 .quick-toggle-menu {
   padding: 14px !important;
@@ -313,7 +313,7 @@
   border-radius: 17px !important;
 }
 .quick-settings .message {
-  background-color: rgba(44, 44, 48, 0.12) !important;
+  background-color: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
@@ -324,7 +324,7 @@
 .quick-settings .mac-circle .quick-toggle > StBoxLayout { padding: 0 !important; }
 .quick-settings .quick-toggle .quick-toggle-title { font-size: 13px; }
 
-.quick-settings .mac-media { background-color: rgba(44, 44, 48, 0.12); border-radius: 35px; padding: 14px; spacing: 3px; color: white;
+.quick-settings .mac-media { background-color: transparent; border-radius: 35px; padding: 14px; spacing: 3px; color: white;
   box-shadow: none; }
 .quick-settings .mac-media-title { font-size: 13px; font-weight: bold; }
 .quick-settings .mac-media-artist { font-size: 12px; color: rgba(255,255,255,0.6); }
@@ -359,12 +359,17 @@
 
 
 /* Frosted cards inside popup menus (date menu, notifications) */
-.message,
+.message {
+  background-color: transparent !important;
+  border-radius: 27px !important;
+}
 .world-clocks-button, .weather-button, .events-button {
   background-color: rgba(255, 255, 255, 0.05) !important;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
 }
-.message:hover,
+.message:hover {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+}
 .world-clocks-button:hover, .weather-button:hover, .events-button:hover,
 .world-clocks-button:focus, .weather-button:focus, .events-button:focus {
   background-color: rgba(255, 255, 255, 0.09) !important;
@@ -485,10 +490,10 @@
   border: none !important;
 }
 /* frosted app folder card */
-.app-folder-dialog { background-color: rgba(55, 55, 55, 0.12) !important; }
+.app-folder-dialog { background-color: transparent !important; }
 /* liquid glass modal dialogs (logout, restart, power, auth) */
 .modal-dialog {
-  background-color: rgba(38, 38, 42, 0.12) !important;
+  background-color: transparent !important;
   border: none !important;
   border-radius: 24px !important;
   box-shadow: none !important;
@@ -504,7 +509,7 @@
 }
 /* liquid glass OSD, switchers, and notification banners */
 .osd-window, .switcher-list, .workspace-switcher-container, .notification-banner {
-  background-color: rgba(38, 38, 42, 0.12) !important;
+  background-color: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }

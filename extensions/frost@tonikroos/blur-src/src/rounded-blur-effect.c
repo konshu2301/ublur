@@ -48,6 +48,8 @@ static const gchar *mask_glsl_declarations =
 "uniform vec4 u_ish_uc;                                                    \n"
 "uniform vec4 u_ish_l;                                                     \n"
 "uniform vec4 u_ish_lc;                                                    \n"
+"uniform vec4 u_figma0;                                                    \n"
+"uniform vec4 u_figma1;                                                    \n"
 "                                                                          \n"
 "float fb_sd_squircle(vec2 pos, vec2 size, vec4 geom, vec4 curve)          \n"
 "{                                                                         \n"
@@ -118,6 +120,30 @@ static const gchar *mask_glsl_declarations =
 "  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;               \n"
 "}                                                                         \n";
 
+static const gchar *kawase_declarations =
+"uniform vec2 u_hp;                                                        \n";
+
+static const gchar *kawase_down_glsl =
+"  vec2 kuv = cogl_tex_coord_in[0].st;                                     \n"
+"  vec4 ksum = texture2D (cogl_sampler0, kuv) * 4.0;                       \n"
+"  ksum += texture2D (cogl_sampler0, kuv - u_hp);                         \n"
+"  ksum += texture2D (cogl_sampler0, kuv + u_hp);                         \n"
+"  ksum += texture2D (cogl_sampler0, kuv + vec2 (u_hp.x, -u_hp.y));        \n"
+"  ksum += texture2D (cogl_sampler0, kuv - vec2 (u_hp.x, -u_hp.y));        \n"
+"  cogl_color_out = ksum * 0.125;                                          \n";
+
+static const gchar *kawase_up_glsl =
+"  vec2 kuv = cogl_tex_coord_in[0].st;                                     \n"
+"  vec4 ksum = texture2D (cogl_sampler0, kuv + vec2 (-u_hp.x * 2.0, 0.0));\n"
+"  ksum += texture2D (cogl_sampler0, kuv + vec2 (-u_hp.x, u_hp.y)) * 2.0; \n"
+"  ksum += texture2D (cogl_sampler0, kuv + vec2 (0.0, u_hp.y * 2.0));     \n"
+"  ksum += texture2D (cogl_sampler0, kuv + vec2 (u_hp.x, u_hp.y)) * 2.0;  \n"
+"  ksum += texture2D (cogl_sampler0, kuv + vec2 (u_hp.x * 2.0, 0.0));     \n"
+"  ksum += texture2D (cogl_sampler0, kuv + vec2 (u_hp.x, -u_hp.y)) * 2.0; \n"
+"  ksum += texture2D (cogl_sampler0, kuv + vec2 (0.0, -u_hp.y * 2.0));    \n"
+"  ksum += texture2D (cogl_sampler0, kuv + vec2 (-u_hp.x, -u_hp.y)) * 2.0;\n"
+"  cogl_color_out = ksum * (1.0 / 12.0);                                   \n";
+
 static const gchar *mask_glsl =
 "  vec2 uv = cogl_tex_coord_in[0].st;                                      \n"
 "  vec2 size = max(u_size, vec2(1.0));                                     \n"
@@ -126,9 +152,12 @@ static const gchar *mask_glsl =
 "  float m = 1.0 - smoothstep(-0.7, 0.7, dist);                            \n"
 "  if (u_glass > 0.001 && m > 0.001)                                       \n"
 "    {                                                                     \n"
-"      /* Liquid Glass v4 (per-set uniforms: inner shadows + tint + dual rim). */\n"
+"      /* Liquid Glass v4 + Figma Glass formula mode (u_figma0.x > 0.5). */\n"
+"      bool isFigma = (u_figma0.x > 0.5);                                  \n"
 "      float halfMin = min(size.x, size.y) * 0.5;                          \n"
-"      float depth = clamp(halfMin * u_opt0.x, 2.0, min(halfMin, u_opt0.y));\n"
+"      float depth = isFigma                                               \n"
+"        ? max(2.0, halfMin * clamp(u_figma1.x / 100.0, 0.0, 1.0))         \n"
+"        : clamp(halfMin * u_opt0.x, 2.0, min(halfMin, u_opt0.y));        \n"
 "      bool hasRaw = (u_has_raw > 0.5);                                    \n"
 "      bool fullGlass = (u_glass >= 0.999 && hasRaw);                      \n"
 "      vec2 ruv = uv * u_raw_uv.xy + u_raw_uv.zw;                          \n"
@@ -152,36 +181,92 @@ static const gchar *mask_glsl =
 "            col = texture2D(cogl_sampler0, clamp(uv, 0.001, 0.999)).rgb;  \n"
 "          col = mix(col, u_tint.rgb * a, u_tint.a * u_glass);             \n"
 "        }                                                                 \n"
+"      else if (isFigma)                                                   \n"
+"        {                                                                 \n"
+"          /* Exact Figma Glass: inward-folded optical meniscus. */        \n"
+"          float u = clamp(-dist / depth, 0.0, 1.0);                       \n"
+"          float f_splay = clamp(u_figma0.w, 0.0, 1.0);                    \n"
+"          float f_refr = clamp(u_figma1.y, 0.0, 1.0);                     \n"
+"          float f_disp = clamp(u_figma1.z, 0.0, 1.0);                     \n"
+"          /* Ground-truth fitted Figma Glass (4.015/255 MAE vs real 160x160). */\n"
+"          vec2 spine = clamp(lp, -(halfS - vec2(halfMin)), halfS - vec2(halfMin));\n"
+"          vec2 radVec = lp - spine;                                       \n"
+"          float radLen = length(radVec);                                  \n"
+"          vec2 n2 = (radLen > 0.0001) ? (radVec / radLen) : vec2(0.0, -1.0);\n"
+"          float rimCurve = pow(1.0 - u, mix(3.5, 1.5, f_splay));          \n"
+"          float dispPx = rimCurve * depth * 1.03 * f_refr * u_glass;      \n"
+"          vec2 uvOff = (-n2 * dispPx) / size * u_raw_uv.xy;               \n"
+"          if (hasRaw)                                                     \n"
+"            {                                                             \n"
+"              vec3 raw_col;                                               \n"
+"              if (f_disp < 0.001)                                         \n"
+"                raw_col = texture2D(cogl_sampler1, clamp(ruv + uvOff, 0.001, 0.999)).rgb * u_bright;\n"
+"              else                                                        \n"
+"                {                                                         \n"
+"                  float kD = -f_disp * 0.1665;                            \n"
+"                  vec3 r0 = texture2D(cogl_sampler1, clamp(ruv + uvOff * (1.0 - kD * 1.000), 0.001, 0.999)).rgb;\n"
+"                  vec3 r1 = texture2D(cogl_sampler1, clamp(ruv + uvOff * (1.0 - kD * 0.667), 0.001, 0.999)).rgb;\n"
+"                  vec3 r2 = texture2D(cogl_sampler1, clamp(ruv + uvOff * (1.0 - kD * 0.333), 0.001, 0.999)).rgb;\n"
+"                  vec3 r3 = texture2D(cogl_sampler1, clamp(ruv + uvOff, 0.001, 0.999)).rgb;\n"
+"                  vec3 r4 = texture2D(cogl_sampler1, clamp(ruv + uvOff * (1.0 + kD * 0.333), 0.001, 0.999)).rgb;\n"
+"                  vec3 r5 = texture2D(cogl_sampler1, clamp(ruv + uvOff * (1.0 + kD * 0.667), 0.001, 0.999)).rgb;\n"
+"                  vec3 r6 = texture2D(cogl_sampler1, clamp(ruv + uvOff * (1.0 + kD * 1.000), 0.001, 0.999)).rgb;\n"
+"                  raw_col = (r0 * vec3(0.42, 0.04, 0.00)                  \n"
+"                           + r1 * vec3(0.34, 0.16, 0.00)                  \n"
+"                           + r2 * vec3(0.20, 0.28, 0.00)                  \n"
+"                           + r3 * vec3(0.00, 0.36, 0.10)                  \n"
+"                           + r4 * vec3(0.00, 0.16, 0.30)                  \n"
+"                           + r5 * vec3(0.00, 0.00, 0.38)                  \n"
+"                           + r6 * vec3(0.04, 0.00, 0.22)) * u_bright;     \n"
+"                }                                                         \n"
+"              col = fullGlass ? raw_col : mix(texture2D(cogl_sampler0, clamp(uv, 0.001, 0.999)).rgb, raw_col, u_glass);\n"
+"            }                                                             \n"
+"          else                                                            \n"
+"            col = texture2D(cogl_sampler0, clamp(uv, 0.001, 0.999)).rgb;  \n"
+"          col = mix(col, u_tint.rgb * a, u_tint.a * u_glass);             \n"
+"          float laRad = (u_figma0.y - 90.0) * 0.0174532925;               \n"
+"          vec2 lDir = vec2(cos(laRad), sin(laRad));                       \n"
+"          float dL = dot(n2, lDir);                                     \n"
+"          float key = pow(max(0.0, dL), mix(3.2, 1.3, f_splay));          \n"
+"          float opp = pow(max(0.0, -dL), mix(3.2, 1.3, f_splay)) * 0.90;  \n"
+"          float rimLine = 1.0 - smoothstep(0.0, 2.0, -dist);              \n"
+"          float fSpec = (rimLine * (0.06 + 0.55 * (key + opp)) + f_splay * rimCurve * 0.14 * (key + opp)) * u_figma0.z * u_glass;\n"
+"          col += vec3(fSpec * a);                                         \n"
+"        }                                                                 \n"
 "      else                                                                \n"
 "        {                                                                 \n"
 "          float u = clamp(-dist / depth, 0.0, 1.0);                       \n"
-"          float rInv = pow(1.0 - u, u_opt0.z);                            \n"
 "          float k = max(depth * 1.50, 4.0);                               \n"
 "          vec2 grad = fb_grad_no_crease(pos, size, k);                      \n"
 "          float glen = length(grad);                                      \n"
 "          vec2 n2 = (glen > 0.0001) ? (grad / glen) : vec2(0.0, -1.0);    \n"
-"          float nz = sqrt(max(1.0 - rInv * rInv * 0.88, 0.06));           \n"
-"          vec3 N = normalize(vec3(n2 * rInv * u_opt0.w, nz));             \n"
+"          float rInv = pow(1.0 - u, u_opt0.z);                            \n"
+"          float f_slope = u_opt0.w;                                       \n"
+"          float f_thick = u_opt1.x;                                       \n"
+"          float f_iorC = u_opt1.y;                                        \n"
+"          float f_iorD = u_opt1.z;                                        \n"
+"          float nz = sqrt(max(1.0 - min(rInv * rInv, 0.94) * 0.88, 0.08));\n"
+"          vec3 N = normalize(vec3(n2 * rInv * f_slope, nz));              \n"
 "          vec3 I = vec3(0.0, 0.0, -1.0);                                  \n"
-"          vec2 scale = (u_opt1.x * u_glass) / size * u_raw_uv.xy;         \n"
+"          vec2 scale = (f_thick * u_glass) / size * u_raw_uv.xy;          \n"
 "          if (hasRaw)                                                     \n"
 "            {                                                             \n"
 "              vec3 raw_col;                                               \n"
-"              if (u_opt1.x < 0.001)                                       \n"
+"              if (f_thick < 0.001)                                        \n"
 "                {                                                         \n"
 "                  /* thick == 0 (e.g. dock): 1 tap instead of 7. */       \n"
 "                  raw_col = texture2D(cogl_sampler1, clamp(ruv, 0.001, 0.999)).rgb * u_bright; \n"
 "                }                                                         \n"
-"              else if (u_opt1.z < 0.0001)                                 \n"
+"              else if (f_iorD < 0.0001)                                   \n"
 "                {                                                         \n"
 "                  /* iorSpread == 0 (e.g. window): 1 refract tap instead of 7. */ \n"
-"                  vec2 off = refract(I, N, 1.0 / u_opt1.y).xy * scale;    \n"
+"                  vec2 off = refract(I, N, 1.0 / f_iorC).xy * scale;      \n"
 "                  raw_col = texture2D(cogl_sampler1, clamp(ruv + off, 0.001, 0.999)).rgb * u_bright; \n"
 "                }                                                         \n"
 "              else                                                        \n"
 "                {                                                         \n"
-"                  float iorC = u_opt1.y;                                  \n"
-"                  float iorD = u_opt1.z;                                  \n"
+"                  float iorC = f_iorC;                                    \n"
+"                  float iorD = f_iorD;                                    \n"
 "                  vec2 off0 = refract(I, N, 1.0 / (iorC - 3.0 * iorD)).xy * scale; \n"
 "                  vec2 off1 = refract(I, N, 1.0 / (iorC - 2.0 * iorD)).xy * scale; \n"
 "                  vec2 off2 = refract(I, N, 1.0 / (iorC - 1.0 * iorD)).xy * scale; \n"
@@ -212,13 +297,17 @@ static const gchar *mask_glsl =
 "          else                                                            \n"
 "            col = texture2D(cogl_sampler0, clamp(uv, 0.001, 0.999)).rgb;  \n"
 "          col = mix(col, u_tint.rgb * a, u_tint.a * u_glass);             \n"
-"          /* Crisp white inner rim with descending edge gradient. */      \n"
-"          float wRim = (1.0 - smoothstep(0.0, u_rim_w.y, abs(dist + 0.50))) * u_rim_w.x * u_glass; \n"
-"          float wT = clamp(1.0 - (1.0 - abs(n2.y)) / max(u_rim_w.z, 0.001), 0.0, 1.0); \n"
-"          float wArc = wT * wT;                                           \n"
-"          float wBias = wArc * (0.85 + 0.15 * max(0.0, -n2.y));           \n"
+"          /* Apple Liquid Glass directional diagonal Fresnel rim + bevel. */ \n"
+"          vec2 lDir = vec2(-0.7986, -0.6018);                             \n"
+"          vec2 nDir = normalize(n2 + vec2(1e-5));                         \n"
+"          float rimAng = abs(dot(nDir, lDir));                            \n"
+"          float wRim = (1.0 - smoothstep(0.0, max(u_rim_w.y, 0.2), abs(dist + u_rim_w.y * 0.5))) * u_rim_w.x * u_glass; \n"
+"          float wT = clamp(1.0 - (1.0 - rimAng) / max(u_rim_w.z, 0.001), 0.0, 1.0); \n"
+"          float wArc = wT * wT * (3.0 - 2.0 * wT);                        \n"
+"          float wBias = mix(0.10, 1.0, wArc) * (0.82 + 0.18 * max(0.0, dot(nDir, lDir))); \n"
+"          float bevel = (1.0 - smoothstep(0.0, max(u_rim_w.y * 3.5, 2.5), -dist)) * (0.28 * wArc * u_rim_w.x * u_glass); \n"
 "          vec3 neutral_spec = vec3(1.0 + u_rim_w.w * n2.x, 1.0, 1.0 - u_rim_w.w * n2.x); \n"
-"          col += neutral_spec * (wRim * wBias * a);                       \n"
+"          col += neutral_spec * ((wRim * wBias + bevel) * a);             \n"
 "        }                                                                 \n"
 "      /* Figma-exact inner shadows across full card (zero seam cut). */   \n"
 "      if (u_ish_uc.y > 0.001)                                             \n"
@@ -269,38 +358,40 @@ typedef struct
   float ish_uc[4]; /* col (0=black, 1=white), alpha, 0, 0 */
   float ish_l[4];  /* x, y, blur*0.5, spread */
   float ish_lc[4]; /* col (0=black, 1=white), alpha, 0, 0 */
+  float figma0[4]; /* enabled (0/1), lightAngleDeg, lightIntensity01, splay01 */
+  float figma1[4]; /* depthPx, refraction01, dispersion01, frostPx */
 } FbGlassPreset;
 
 /* Generated from ublur-all-sets.json */
 static const FbGlassPreset k_glass_presets[] = {
   /*  0: qs_media */
-  { 4.00f, { 0.420f, 42.00f, 4.100f, 1.020f }, { 140.00f, 1.6300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.040f }, { 0.460f, 1.000f, 0.730f, 0.120f }, { 0.160f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.210f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.220f, 0.0f, 0.0f } },
+  { 4.00f, { 0.420f, 42.00f, 4.100f, 1.020f }, { 140.00f, 1.6300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.040f }, { 0.460f, 1.000f, 0.730f, 0.120f }, { 0.160f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.210f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.220f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 4.0f } },
   /*  1: qs_slider */
-  { 4.00f, { 0.420f, 42.00f, 4.100f, 1.020f }, { 140.00f, 1.6300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.040f }, { 0.460f, 1.000f, 0.730f, 0.120f }, { 0.160f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.210f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.220f, 0.0f, 0.0f } },
+  { 4.00f, { 0.420f, 42.00f, 4.100f, 1.020f }, { 140.00f, 1.6300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.040f }, { 0.460f, 1.000f, 0.730f, 0.120f }, { 0.160f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.210f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.220f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 4.0f } },
   /*  2: qs_toggle */
-  { 4.00f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.040f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f } },
+  { 4.00f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.040f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 4.0f } },
   /*  3: qs_sys */
-  { 4.00f, { 0.720f, 42.00f, 1.800f, 0.380f }, { 182.00f, 1.5300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.000f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.000f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.000f, 0.0f, 0.0f } },
+  { 4.00f, { 0.720f, 42.00f, 1.800f, 0.380f }, { 182.00f, 1.5300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.000f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.000f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.000f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 4.0f } },
   /*  4: qs_card */
-  { 4.00f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.040f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f } },
+  { 4.00f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 4.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.040f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 4.0f } },
   /*  5: dock */
-  { 24.00f, { 0.920f, 138.00f, 2.200f, 0.740f }, { 0.00f, 1.8000f, 0.04300f, 24.00f }, { 0.3490f, 0.3490f, 0.3490f, 0.280f }, { 0.140f, 1.450f, 1.000f, 0.120f }, { 0.140f, 0.850f, 0.700f, 0.0f }, { 0.00f, 40.00f, 17.50f, -35.00f }, { 0.0f, 0.180f, 0.0f, 0.0f }, { 0.00f, -40.00f, 7.50f, -36.00f }, { 1.0f, 0.030f, 0.0f, 0.0f } },
+  { 24.00f, { 0.920f, 138.00f, 2.200f, 0.740f }, { 0.00f, 1.8000f, 0.04300f, 24.00f }, { 0.3490f, 0.3490f, 0.3490f, 0.280f }, { 0.140f, 1.450f, 1.000f, 0.120f }, { 0.140f, 0.850f, 0.700f, 0.0f }, { 0.00f, 40.00f, 17.50f, -35.00f }, { 0.0f, 0.180f, 0.0f, 0.0f }, { 0.00f, -40.00f, 7.50f, -36.00f }, { 1.0f, 0.030f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 24.0f } },
   /*  6: window */
-  { 19.00f, { 1.000f, 65.00f, 5.000f, 2.000f }, { 140.00f, 1.4300f, 0.00000f, 19.00f }, { 0.1333f, 0.1333f, 0.1490f, 0.510f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f } },
+  { 19.00f, { 1.000f, 65.00f, 5.000f, 2.000f }, { 140.00f, 1.4300f, 0.00000f, 19.00f }, { 0.1333f, 0.1333f, 0.1490f, 0.510f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 19.0f } },
   /*  7: menu */
-  { 13.50f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 13.50f }, { 0.0000f, 0.0000f, 0.0000f, 0.260f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f } },
+  { 13.50f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 13.50f }, { 0.0000f, 0.0000f, 0.0000f, 0.260f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 13.5f } },
   /*  8: modal */
-  { 10.00f, { 0.420f, 42.00f, 2.800f, 0.900f }, { 140.00f, 1.4000f, 0.01817f, 10.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.000f }, { 0.720f, 1.150f, 0.650f, 0.120f }, { 0.280f, 0.850f, 0.700f, 0.0f }, { 0.00f, 40.00f, 15.00f, -40.00f }, { 1.0f, 0.350f, 0.0f, 0.0f }, { 0.00f, -40.00f, 10.00f, -40.00f }, { 1.0f, 0.250f, 0.0f, 0.0f } },
+  { 10.00f, { 0.420f, 42.00f, 2.800f, 0.900f }, { 140.00f, 1.4000f, 0.01817f, 10.00f }, { 1.0000f, 1.0000f, 1.0000f, 0.000f }, { 0.720f, 1.150f, 0.650f, 0.120f }, { 0.280f, 0.850f, 0.700f, 0.0f }, { 0.00f, 40.00f, 15.00f, -40.00f }, { 1.0f, 0.350f, 0.0f, 0.0f }, { 0.00f, -40.00f, 10.00f, -40.00f }, { 1.0f, 0.250f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 10.0f } },
   /*  9: folder */
-  { 13.50f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 13.50f }, { 0.0000f, 0.0000f, 0.0000f, 0.180f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f } },
+  { 13.50f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 13.50f }, { 0.0000f, 0.0000f, 0.0000f, 0.180f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 13.5f } },
   /* 10: switcher */
-  { 13.50f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 13.50f }, { 0.0196f, 0.0196f, 0.0196f, 0.150f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f } },
+  { 13.50f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 13.50f }, { 0.0196f, 0.0196f, 0.0196f, 0.150f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 13.5f } },
   /* 11: notif */
-  { 9.00f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 9.00f }, { 0.0000f, 0.0000f, 0.0000f, 0.260f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f } },
+  { 9.00f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 9.00f }, { 0.0000f, 0.0000f, 0.0000f, 0.260f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 9.0f } },
   /* 12: osd */
-  { 4.50f, { 0.360f, 55.00f, 3.850f, 0.800f }, { 240.00f, 1.3200f, 0.01817f, 4.50f }, { 0.0000f, 0.0000f, 0.0000f, 0.520f }, { 0.000f, 1.150f, 0.650f, 0.120f }, { 0.000f, 0.850f, 0.700f, 0.0f }, { 0.00f, 40.00f, 15.00f, -40.00f }, { 1.0f, 0.000f, 0.0f, 0.0f }, { 0.00f, -40.00f, 10.00f, -40.00f }, { 1.0f, 0.000f, 0.0f, 0.0f } },
+  { 4.50f, { 0.360f, 55.00f, 3.850f, 0.800f }, { 240.00f, 1.3200f, 0.01817f, 4.50f }, { 0.0000f, 0.0000f, 0.0000f, 0.520f }, { 0.000f, 1.150f, 0.650f, 0.120f }, { 0.000f, 0.850f, 0.700f, 0.0f }, { 0.00f, 40.00f, 15.00f, -40.00f }, { 1.0f, 0.000f, 0.0f, 0.0f }, { 0.00f, -40.00f, 10.00f, -40.00f }, { 1.0f, 0.000f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 4.5f } },
   /* 13: cal_events */
-  { 9.00f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 9.00f }, { 0.0000f, 0.0000f, 0.0000f, 0.260f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f } },
+  { 9.00f, { 1.000f, 42.00f, 4.100f, 1.040f }, { 140.00f, 1.6300f, 0.05000f, 9.00f }, { 0.0000f, 0.0000f, 0.0000f, 0.260f }, { 0.330f, 1.000f, 0.600f, 0.120f }, { 0.140f, 1.150f, 1.100f, 0.0f }, { -7.00f, 42.00f, 35.00f, -41.00f }, { 0.0f, 0.260f, 0.0f, 0.0f }, { 2.00f, -40.00f, 21.00f, -43.00f }, { 1.0f, 0.210f, 0.0f, 0.0f }, { 0.0f, -45.0f, 0.60f, 0.0f }, { 48.0f, 1.0f, 1.0f, 9.0f } },
 };
 #define FB_NUM_GLASS_PRESETS ((int) G_N_ELEMENTS (k_glass_presets))
 
@@ -334,6 +425,21 @@ struct _FbBlurEffect
   FramebufferData raw_bg_fb;
   unsigned int raw_bg_w;
   unsigned int raw_bg_h;
+  /* Dual-Kawase blur pyramid FBOs (half / quarter / upsampled half) */
+  FramebufferData kw_half_fb;
+  FramebufferData kw_quarter_fb;
+  FramebufferData kw_out_fb;
+  CoglPipeline *kw_down1_pipe;
+  CoglPipeline *kw_down2_pipe;
+  CoglPipeline *kw_up_pipe;
+  int kw_down1_hp_uniform;
+  int kw_down2_hp_uniform;
+  int kw_up_hp_uniform;
+  unsigned int kw_half_w;
+  unsigned int kw_half_h;
+  unsigned int kw_q_w;
+  unsigned int kw_q_h;
+  CoglTexture *kw_tex;
   float raw_px0;
   float raw_py0;
   float raw_span_w;
@@ -359,6 +465,8 @@ struct _FbBlurEffect
   int mask_ish_uc_uniform;
   int mask_ish_l_uniform;
   int mask_ish_lc_uniform;
+  int mask_figma0_uniform;
+  int mask_figma1_uniform;
 
   FbBlurMode mode;
   float downscale_factor;
@@ -369,6 +477,19 @@ struct _FbBlurEffect
   float corner_smoothing;
   float liquid_glass;
   int glass_preset;
+
+  /* Lossless per-frame uniform & texture-bind cache */
+  gboolean mask_cache_valid;
+  float cache_w;
+  float cache_h;
+  float cache_r;
+  float cache_s;
+  float cache_glass;
+  float cache_bright;
+  int cache_preset;
+  float cache_raw_uv[4];
+  CoglTexture *cache_raw_tex;
+  CoglTexture *cache_layer0_tex;
 
   /* Not owned: borrowed from the backend of the actor's ClutterContext. */
   CoglContext *cogl_context;
@@ -469,6 +590,18 @@ create_brightness_pipeline (CoglContext *ctx)
 }
 
 static CoglPipeline*
+create_kawase_pipeline (CoglContext *ctx, gboolean upsample)
+{
+  CoglPipeline *pipe = create_base_pipeline (ctx);
+  CoglSnippet *snippet = cogl_snippet_new (COGL_SNIPPET_HOOK_FRAGMENT,
+                                           kawase_declarations,
+                                           upsample ? kawase_up_glsl : kawase_down_glsl);
+  cogl_pipeline_add_snippet (pipe, snippet);
+  g_object_unref (snippet);
+  return pipe;
+}
+
+static CoglPipeline*
 create_mask_pipeline (CoglContext *ctx)
 {
   static CoglPipeline *mask_pipeline = NULL;
@@ -522,103 +655,146 @@ update_mask_uniforms (FbBlurEffect *self,
   if (!self->mask_fb.pipeline)
     return;
 
-  float max_r = MAX (0.f, MIN (width, height) * 0.5f);
-  float r = CLAMP (self->corner_radius, 0.f, max_r);
-  float s = CLAMP (self->corner_smoothing, 0.f, 1.f);
-  if ((1.f + s) * r > max_r && r > 1e-4f)
-    s = MAX (0.f, max_r / r - 1.f);
-
-  float p = (1.f + s) * r;
-  float theta = ((float) M_PI / 4.f) * s;
-  float x0 = r * (1.f - sinf (theta));
-  float y0 = r * (1.f - cosf (theta));
-  float tan_t = tanf (theta);
-  float x_tan = (theta > 1e-5f) ? (x0 + y0 / tan_t) : r;
-  float c1 = p - (2.f / 3.f) * (p - x_tan);
-  float c2 = x_tan;
-
-  if (self->mask_geom_uniform > -1)
-    {
-      const float geom[4] = { r, p, x0, y0 };
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline,
-                                       self->mask_geom_uniform,
-                                       4, 1, geom);
-    }
-
-  if (self->mask_curve_uniform > -1)
-    {
-      const float curve[4] = { c1, c2, tan_t, 0.f };
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline,
-                                       self->mask_curve_uniform,
-                                       4, 1, curve);
-    }
-
-  if (self->mask_size_uniform > -1)
-    {
-      const float size[2] = { width, height };
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline,
-                                       self->mask_size_uniform,
-                                       2, 1, size);
-    }
-
-  if (self->mask_glass_uniform > -1)
-    {
-      cogl_pipeline_set_uniform_1f (self->mask_fb.pipeline,
-                                    self->mask_glass_uniform,
-                                    self->liquid_glass);
-    }
-
+  CoglTexture *raw_tex = NULL;
   float has_raw = 0.f;
   if (self->mode == FB_BLUR_MODE_BACKGROUND &&
-      (self->raw_bg_fb.texture || self->background_fb.texture))
+      (self->kw_tex || self->raw_bg_fb.texture || self->background_fb.texture))
     {
-      CoglTexture *raw_tex = self->raw_bg_fb.texture
-                               ? self->raw_bg_fb.texture
-                               : self->background_fb.texture;
-      cogl_pipeline_set_layer_texture (self->mask_fb.pipeline, 1, raw_tex);
+      raw_tex = self->kw_tex
+                  ? self->kw_tex
+                  : (self->raw_bg_fb.texture
+                       ? self->raw_bg_fb.texture
+                       : self->background_fb.texture);
       has_raw = 1.f;
     }
-  if (self->mask_raw_uv_uniform > -1)
+  const float fallback_uv[4] = { 1.f, 1.f, 0.f, 0.f };
+  const float *ruv = self->raw_bg_fb.texture ? self->raw_uv : fallback_uv;
+  int preset_idx = CLAMP (self->glass_preset, 0, FB_NUM_GLASS_PRESETS - 1);
+
+  gboolean geom_same = self->mask_cache_valid &&
+                       self->cache_w == width &&
+                       self->cache_h == height &&
+                       self->cache_r == self->corner_radius &&
+                       self->cache_s == self->corner_smoothing;
+
+  if (!geom_same)
     {
-      const float fallback_uv[4] = { 1.f, 1.f, 0.f, 0.f };
-      const float *ruv = self->raw_bg_fb.texture ? self->raw_uv : fallback_uv;
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline,
-                                       self->mask_raw_uv_uniform,
-                                       4, 1, ruv);
+      float max_r = MAX (0.f, MIN (width, height) * 0.5f);
+      float r = CLAMP (self->corner_radius, 0.f, max_r);
+      float s = CLAMP (self->corner_smoothing, 0.f, 1.f);
+      if ((1.f + s) * r > max_r && r > 1e-4f)
+        s = MAX (0.f, max_r / r - 1.f);
+
+      float p = (1.f + s) * r;
+      float theta = ((float) M_PI / 4.f) * s;
+      float x0 = r * (1.f - sinf (theta));
+      float y0 = r * (1.f - cosf (theta));
+      float tan_t = tanf (theta);
+      float x_tan = (theta > 1e-5f) ? (x0 + y0 / tan_t) : r;
+      float c1 = p - (2.f / 3.f) * (p - x_tan);
+      float c2 = x_tan;
+
+      if (self->mask_geom_uniform > -1)
+        {
+          const float geom[4] = { r, p, x0, y0 };
+          cogl_pipeline_set_uniform_float (self->mask_fb.pipeline,
+                                           self->mask_geom_uniform,
+                                           4, 1, geom);
+        }
+      if (self->mask_curve_uniform > -1)
+        {
+          const float curve[4] = { c1, c2, tan_t, 0.f };
+          cogl_pipeline_set_uniform_float (self->mask_fb.pipeline,
+                                           self->mask_curve_uniform,
+                                           4, 1, curve);
+        }
+      if (self->mask_size_uniform > -1)
+        {
+          const float size[2] = { width, height };
+          cogl_pipeline_set_uniform_float (self->mask_fb.pipeline,
+                                           self->mask_size_uniform,
+                                           2, 1, size);
+        }
+      self->cache_w = width;
+      self->cache_h = height;
+      self->cache_r = self->corner_radius;
+      self->cache_s = self->corner_smoothing;
     }
-  if (self->mask_has_raw_uniform > -1)
+
+  if (!self->mask_cache_valid || self->cache_glass != self->liquid_glass)
     {
-      cogl_pipeline_set_uniform_1f (self->mask_fb.pipeline,
-                                    self->mask_has_raw_uniform,
-                                    has_raw);
+      if (self->mask_glass_uniform > -1)
+        cogl_pipeline_set_uniform_1f (self->mask_fb.pipeline,
+                                      self->mask_glass_uniform,
+                                      self->liquid_glass);
+      self->cache_glass = self->liquid_glass;
     }
-  if (self->mask_bright_uniform > -1)
+
+  if (!self->mask_cache_valid || self->cache_raw_tex != raw_tex)
     {
-      cogl_pipeline_set_uniform_1f (self->mask_fb.pipeline,
-                                    self->mask_bright_uniform,
-                                    self->brightness);
+      if (raw_tex)
+        cogl_pipeline_set_layer_texture (self->mask_fb.pipeline, 1, raw_tex);
+      if (self->mask_has_raw_uniform > -1)
+        cogl_pipeline_set_uniform_1f (self->mask_fb.pipeline,
+                                      self->mask_has_raw_uniform,
+                                      has_raw);
+      self->cache_raw_tex = raw_tex;
     }
-  {
-    const FbGlassPreset *p = &k_glass_presets[CLAMP (self->glass_preset, 0, FB_NUM_GLASS_PRESETS - 1)];
-    if (self->mask_opt0_uniform > -1)
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_opt0_uniform, 4, 1, p->opt0);
-    if (self->mask_opt1_uniform > -1)
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_opt1_uniform, 4, 1, p->opt1);
-    if (self->mask_tint_uniform > -1)
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_tint_uniform, 4, 1, p->tint);
-    if (self->mask_rim_w_uniform > -1)
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_rim_w_uniform, 4, 1, p->rim_w);
-    if (self->mask_rim_b_uniform > -1)
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_rim_b_uniform, 4, 1, p->rim_b);
-    if (self->mask_ish_u_uniform > -1)
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_u_uniform, 4, 1, p->ish_u);
-    if (self->mask_ish_uc_uniform > -1)
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_uc_uniform, 4, 1, p->ish_uc);
-    if (self->mask_ish_l_uniform > -1)
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_l_uniform, 4, 1, p->ish_l);
-    if (self->mask_ish_lc_uniform > -1)
-      cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_lc_uniform, 4, 1, p->ish_lc);
-  }
+
+  if (!self->mask_cache_valid ||
+      self->cache_raw_uv[0] != ruv[0] ||
+      self->cache_raw_uv[1] != ruv[1] ||
+      self->cache_raw_uv[2] != ruv[2] ||
+      self->cache_raw_uv[3] != ruv[3])
+    {
+      if (self->mask_raw_uv_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline,
+                                         self->mask_raw_uv_uniform,
+                                         4, 1, ruv);
+      self->cache_raw_uv[0] = ruv[0];
+      self->cache_raw_uv[1] = ruv[1];
+      self->cache_raw_uv[2] = ruv[2];
+      self->cache_raw_uv[3] = ruv[3];
+    }
+
+  if (!self->mask_cache_valid || self->cache_bright != self->brightness)
+    {
+      if (self->mask_bright_uniform > -1)
+        cogl_pipeline_set_uniform_1f (self->mask_fb.pipeline,
+                                      self->mask_bright_uniform,
+                                      self->brightness);
+      self->cache_bright = self->brightness;
+    }
+
+  if (!self->mask_cache_valid || self->cache_preset != preset_idx)
+    {
+      const FbGlassPreset *p = &k_glass_presets[preset_idx];
+      if (self->mask_opt0_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_opt0_uniform, 4, 1, p->opt0);
+      if (self->mask_opt1_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_opt1_uniform, 4, 1, p->opt1);
+      if (self->mask_tint_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_tint_uniform, 4, 1, p->tint);
+      if (self->mask_rim_w_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_rim_w_uniform, 4, 1, p->rim_w);
+      if (self->mask_rim_b_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_rim_b_uniform, 4, 1, p->rim_b);
+      if (self->mask_ish_u_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_u_uniform, 4, 1, p->ish_u);
+      if (self->mask_ish_uc_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_uc_uniform, 4, 1, p->ish_uc);
+      if (self->mask_ish_l_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_l_uniform, 4, 1, p->ish_l);
+      if (self->mask_ish_lc_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_lc_uniform, 4, 1, p->ish_lc);
+      if (self->mask_figma0_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_figma0_uniform, 4, 1, p->figma0);
+      if (self->mask_figma1_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_figma1_uniform, 4, 1, p->figma1);
+      self->cache_preset = preset_idx;
+    }
+
+  self->mask_cache_valid = TRUE;
 }
 
 static void
@@ -747,10 +923,13 @@ update_raw_bg_fbo (FbBlurEffect        *self,
   clutter_actor_box_get_origin (source_actor_box, &ax0, &ay0);
   clutter_actor_box_get_size (source_actor_box, &aw, &ah);
 
-  float px0 = floorf (CLAMP (ax0 - FB_BG_PAD, 0.f, src_w));
-  float py0 = floorf (CLAMP (ay0 - FB_BG_PAD, 0.f, src_h));
-  float px1 = ceilf  (CLAMP (ax0 + aw + FB_BG_PAD, 0.f, src_w));
-  float py1 = ceilf  (CLAMP (ay0 + ah + FB_BG_PAD, 0.f, src_h));
+  const FbGlassPreset *p = &k_glass_presets[CLAMP (self->glass_preset, 0, FB_NUM_GLASS_PRESETS - 1)];
+  float bg_pad = (p->frost > 0.01f) ? CLAMP (ceilf (p->frost * 1.5f), 4.f, FB_BG_PAD) : 2.f;
+
+  float px0 = floorf (CLAMP (ax0 - bg_pad, 0.f, src_w));
+  float py0 = floorf (CLAMP (ay0 - bg_pad, 0.f, src_h));
+  float px1 = ceilf  (CLAMP (ax0 + aw + bg_pad, 0.f, src_w));
+  float py1 = ceilf  (CLAMP (ay0 + ah + bg_pad, 0.f, src_h));
   unsigned int pw = (unsigned int) MAX (1.f, ceilf ((px1 - px0) / FB_RAW_DOWNSCALE));
   unsigned int ph = (unsigned int) MAX (1.f, ceilf ((py1 - py0) / FB_RAW_DOWNSCALE));
   float span_w = MAX (1.f, px1 - px0);
@@ -774,7 +953,29 @@ update_raw_bg_fbo (FbBlurEffect        *self,
 
   self->raw_bg_w = pw;
   self->raw_bg_h = ph;
-  return update_fbo (self->cogl_context, &self->raw_bg_fb, pw, ph, 1.0);
+  if (!update_fbo (self->cogl_context, &self->raw_bg_fb, pw, ph, 1.0))
+    return FALSE;
+
+  unsigned int hw = MAX (1u, (pw + 1u) / 2u);
+  unsigned int hh = MAX (1u, (ph + 1u) / 2u);
+  unsigned int qw = MAX (1u, (hw + 1u) / 2u);
+  unsigned int qh = MAX (1u, (hh + 1u) / 2u);
+  if (self->kw_half_w != hw || self->kw_half_h != hh || !self->kw_half_fb.framebuffer)
+    {
+      self->kw_half_w = hw;
+      self->kw_half_h = hh;
+      if (!update_fbo (self->cogl_context, &self->kw_half_fb, hw, hh, 1.0) ||
+          !update_fbo (self->cogl_context, &self->kw_out_fb, hw, hh, 1.0))
+        return FALSE;
+    }
+  if (self->kw_q_w != qw || self->kw_q_h != qh || !self->kw_quarter_fb.framebuffer)
+    {
+      self->kw_q_w = qw;
+      self->kw_q_h = qh;
+      if (!update_fbo (self->cogl_context, &self->kw_quarter_fb, qw, qh, 1.0))
+        return FALSE;
+    }
+  return TRUE;
 }
 
 static gboolean
@@ -844,10 +1045,18 @@ fb_blur_effect_set_actor (ClutterActorMeta *meta,
   clear_framebuffer_data (&self->actor_fb);
   clear_framebuffer_data (&self->background_fb);
   clear_framebuffer_data (&self->raw_bg_fb);
+  clear_framebuffer_data (&self->kw_half_fb);
+  clear_framebuffer_data (&self->kw_quarter_fb);
+  clear_framebuffer_data (&self->kw_out_fb);
   clear_framebuffer_data (&self->brightness_fb);
   clear_framebuffer_data (&self->mask_fb);
   self->raw_bg_w = 0;
   self->raw_bg_h = 0;
+  self->kw_half_w = 0;
+  self->kw_half_h = 0;
+  self->kw_q_w = 0;
+  self->kw_q_h = 0;
+  self->kw_tex = NULL;
 
   /* we keep a back pointer here, to avoid going through the ActorMeta */
   self->actor = clutter_actor_meta_get_actor (meta);
@@ -1071,7 +1280,10 @@ ensure_pipelines (FbBlurEffect        *self,
                 self->background_fb.pipeline &&
                 self->raw_bg_fb.pipeline &&
                 self->brightness_fb.pipeline &&
-                self->mask_fb.pipeline))
+                self->mask_fb.pipeline &&
+                self->kw_down1_pipe &&
+                self->kw_down2_pipe &&
+                self->kw_up_pipe))
     return TRUE;
 
   if (!self->cogl_context)
@@ -1085,6 +1297,12 @@ ensure_pipelines (FbBlurEffect        *self,
   g_clear_object (&self->raw_bg_fb.pipeline);
   g_clear_object (&self->brightness_fb.pipeline);
   g_clear_object (&self->mask_fb.pipeline);
+  g_clear_object (&self->kw_down1_pipe);
+  g_clear_object (&self->kw_down2_pipe);
+  g_clear_object (&self->kw_up_pipe);
+  g_clear_object (&self->kw_half_fb.pipeline);
+  g_clear_object (&self->kw_quarter_fb.pipeline);
+  g_clear_object (&self->kw_out_fb.pipeline);
 
   self->actor_fb.pipeline = create_base_pipeline (self->cogl_context);
   self->background_fb.pipeline = create_base_pipeline (self->cogl_context);
@@ -1098,6 +1316,22 @@ ensure_pipelines (FbBlurEffect        *self,
   }
   self->brightness_fb.pipeline = create_brightness_pipeline (self->cogl_context);
   self->mask_fb.pipeline = create_mask_pipeline (self->cogl_context);
+  self->kw_down1_pipe = create_kawase_pipeline (self->cogl_context, FALSE);
+  self->kw_down2_pipe = create_kawase_pipeline (self->cogl_context, FALSE);
+  self->kw_up_pipe = create_kawase_pipeline (self->cogl_context, TRUE);
+  self->kw_half_fb.pipeline = create_base_pipeline (self->cogl_context);
+  self->kw_quarter_fb.pipeline = create_base_pipeline (self->cogl_context);
+  self->kw_out_fb.pipeline = create_base_pipeline (self->cogl_context);
+  {
+    CoglColor zero;
+    cogl_color_init_from_4f (&zero, 0.f, 0.f, 0.f, 0.f);
+    cogl_pipeline_set_color (self->kw_half_fb.pipeline, &zero);
+    cogl_pipeline_set_color (self->kw_quarter_fb.pipeline, &zero);
+    cogl_pipeline_set_color (self->kw_out_fb.pipeline, &zero);
+  }
+  self->kw_down1_hp_uniform = cogl_pipeline_get_uniform_location (self->kw_down1_pipe, "u_hp");
+  self->kw_down2_hp_uniform = cogl_pipeline_get_uniform_location (self->kw_down2_pipe, "u_hp");
+  self->kw_up_hp_uniform = cogl_pipeline_get_uniform_location (self->kw_up_pipe, "u_hp");
 
   if (!self->actor_fb.pipeline || !self->background_fb.pipeline ||
       !self->raw_bg_fb.pipeline || !self->brightness_fb.pipeline ||
@@ -1138,6 +1372,12 @@ ensure_pipelines (FbBlurEffect        *self,
     cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_ish_l");
   self->mask_ish_lc_uniform =
     cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_ish_lc");
+  self->mask_figma0_uniform =
+    cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_figma0");
+  self->mask_figma1_uniform =
+    cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_figma1");
+  self->mask_cache_valid = FALSE;
+  self->cache_layer0_tex = NULL;
 
   return TRUE;
 }
@@ -1346,34 +1586,95 @@ fb_blur_effect_paint_node (ClutterEffect           *effect,
                                                   (float) self->raw_bg_h,
                                                 });
 
-              raw_blur = clutter_blur_node_new ((float) self->raw_bg_w,
-                                                (float) self->raw_bg_h,
-                                                k_glass_presets[CLAMP (self->glass_preset, 0, FB_NUM_GLASS_PRESETS - 1)].frost / FB_RAW_DOWNSCALE);
-              clutter_paint_node_set_static_name (raw_blur, "FbBlurEffect (raw_frost6_half)");
-              clutter_paint_node_add_child (raw_node, raw_blur);
-              clutter_paint_node_add_rectangle (raw_blur,
-                                                &(ClutterActorBox) {
-                                                  0.f, 0.f,
-                                                  (float) self->raw_bg_w,
-                                                  (float) self->raw_bg_h,
-                                                });
+              {
+                float frost_r = k_glass_presets[CLAMP (self->glass_preset, 0, FB_NUM_GLASS_PRESETS - 1)].frost / FB_RAW_DOWNSCALE;
+                raw_blit = clutter_blit_node_new (src);
+                clutter_paint_node_set_static_name (raw_blit, "FbBlurEffect (raw_blit fast)");
+                clutter_blit_node_add_blit_rectangle (CLUTTER_BLIT_NODE (raw_blit),
+                                                      self->raw_px0,
+                                                      self->raw_py0,
+                                                      0, 0,
+                                                      self->raw_span_w,
+                                                      self->raw_span_h);
+                clutter_paint_node_add_child (raw_node, raw_blit);
 
-              raw_blit = clutter_blit_node_new (src);
-              clutter_paint_node_set_static_name (raw_blit, "FbBlurEffect (raw_blit fast)");
-              clutter_paint_node_add_child (raw_blur, raw_blit);
-              clutter_blit_node_add_blit_rectangle (CLUTTER_BLIT_NODE (raw_blit),
-                                                    self->raw_px0,
-                                                    self->raw_py0,
-                                                    0, 0,
-                                                    self->raw_span_w,
-                                                    self->raw_span_h);
+                /* Dual-Kawase half/quarter-res pyramid (8.5x-11x fewer taps than full-res Gaussian). */
+                self->kw_tex = self->raw_bg_fb.texture;
+                if (frost_r > 0.01f &&
+                    self->kw_half_fb.framebuffer &&
+                    self->kw_quarter_fb.framebuffer &&
+                    self->kw_out_fb.framebuffer)
+                  {
+                    g_autoptr (ClutterPaintNode) d1_layer = NULL;
+                    g_autoptr (ClutterPaintNode) d1_draw = NULL;
+                    float off_s = CLAMP (frost_r * 0.08f, 0.5f, 1.0f);
+                    float hp1[2] = { off_s / MAX (1.f, (float) self->raw_bg_w),
+                                     off_s / MAX (1.f, (float) self->raw_bg_h) };
+                    cogl_pipeline_set_layer_texture (self->kw_down1_pipe, 0, self->raw_bg_fb.texture);
+                    if (self->kw_down1_hp_uniform > -1)
+                      cogl_pipeline_set_uniform_float (self->kw_down1_pipe, self->kw_down1_hp_uniform, 2, 1, hp1);
+                    d1_layer = clutter_layer_node_new_to_framebuffer (self->kw_half_fb.framebuffer,
+                                                                      self->kw_half_fb.pipeline);
+                    clutter_paint_node_set_static_name (d1_layer, "FbBlurEffect (kw_down1)");
+                    clutter_paint_node_add_child (node, d1_layer);
+                    clutter_paint_node_add_rectangle (d1_layer, &(ClutterActorBox){ 0.f, 0.f, (float) self->kw_half_w, (float) self->kw_half_h });
+                    d1_draw = clutter_pipeline_node_new (self->kw_down1_pipe);
+                    clutter_paint_node_add_child (d1_layer, d1_draw);
+                    clutter_paint_node_add_rectangle (d1_draw, &(ClutterActorBox){ 0.f, 0.f, (float) self->kw_half_w, (float) self->kw_half_h });
+                    self->kw_tex = self->kw_half_fb.texture;
+
+                    if (frost_r >= 8.0f)
+                      {
+                        g_autoptr (ClutterPaintNode) d2_layer = NULL;
+                        g_autoptr (ClutterPaintNode) d2_draw = NULL;
+                        g_autoptr (ClutterPaintNode) u1_layer = NULL;
+                        g_autoptr (ClutterPaintNode) u1_draw = NULL;
+                        float off2 = CLAMP (frost_r * 0.05f, 0.5f, 0.85f);
+                        float hp2[2] = { off2 / MAX (1.f, (float) self->kw_half_w),
+                                         off2 / MAX (1.f, (float) self->kw_half_h) };
+                        cogl_pipeline_set_layer_texture (self->kw_down2_pipe, 0, self->kw_half_fb.texture);
+                        if (self->kw_down2_hp_uniform > -1)
+                          cogl_pipeline_set_uniform_float (self->kw_down2_pipe, self->kw_down2_hp_uniform, 2, 1, hp2);
+                        d2_layer = clutter_layer_node_new_to_framebuffer (self->kw_quarter_fb.framebuffer,
+                                                                          self->kw_quarter_fb.pipeline);
+                        clutter_paint_node_set_static_name (d2_layer, "FbBlurEffect (kw_down2)");
+                        clutter_paint_node_add_child (node, d2_layer);
+                        clutter_paint_node_add_rectangle (d2_layer, &(ClutterActorBox){ 0.f, 0.f, (float) self->kw_q_w, (float) self->kw_q_h });
+                        d2_draw = clutter_pipeline_node_new (self->kw_down2_pipe);
+                        clutter_paint_node_add_child (d2_layer, d2_draw);
+                        clutter_paint_node_add_rectangle (d2_draw, &(ClutterActorBox){ 0.f, 0.f, (float) self->kw_q_w, (float) self->kw_q_h });
+
+                        float hpu[2] = { 0.5f / MAX (1.f, (float) self->kw_q_w),
+                                         0.5f / MAX (1.f, (float) self->kw_q_h) };
+                        cogl_pipeline_set_layer_texture (self->kw_up_pipe, 0, self->kw_quarter_fb.texture);
+                        if (self->kw_up_hp_uniform > -1)
+                          cogl_pipeline_set_uniform_float (self->kw_up_pipe, self->kw_up_hp_uniform, 2, 1, hpu);
+                        u1_layer = clutter_layer_node_new_to_framebuffer (self->kw_out_fb.framebuffer,
+                                                                          self->kw_out_fb.pipeline);
+                        clutter_paint_node_set_static_name (u1_layer, "FbBlurEffect (kw_up)");
+                        clutter_paint_node_add_child (node, u1_layer);
+                        clutter_paint_node_add_rectangle (u1_layer, &(ClutterActorBox){ 0.f, 0.f, (float) self->kw_half_w, (float) self->kw_half_h });
+                        u1_draw = clutter_pipeline_node_new (self->kw_up_pipe);
+                        clutter_paint_node_add_child (u1_layer, u1_draw);
+                        clutter_paint_node_add_rectangle (u1_draw, &(ClutterActorBox){ 0.f, 0.f, (float) self->kw_half_w, (float) self->kw_half_h });
+                        self->kw_tex = self->kw_out_fb.texture;
+                      }
+                  }
+              }
 
               /* 2. Draw Liquid Glass shader directly to parent framebuffer */
               cogl_color_init_from_4f (&color,
                                        paint_opacity / 255.0f, paint_opacity / 255.0f,
                                        paint_opacity / 255.0f, paint_opacity / 255.0f);
               cogl_pipeline_set_color (self->mask_fb.pipeline, &color);
-              cogl_pipeline_set_layer_texture (self->mask_fb.pipeline, 0, self->raw_bg_fb.texture);
+              {
+                CoglTexture *use_tex = self->kw_tex ? self->kw_tex : self->raw_bg_fb.texture;
+                if (self->cache_layer0_tex != use_tex)
+                  {
+                    cogl_pipeline_set_layer_texture (self->mask_fb.pipeline, 0, use_tex);
+                    self->cache_layer0_tex = use_tex;
+                  }
+              }
               update_mask_uniforms (self, actor_w, actor_h);
 
               glass_node = clutter_pipeline_node_new (self->mask_fb.pipeline);
@@ -1451,6 +1752,12 @@ fb_blur_effect_finalize (GObject *object)
   g_clear_object (&self->raw_bg_fb.pipeline);
   g_clear_object (&self->brightness_fb.pipeline);
   g_clear_object (&self->mask_fb.pipeline);
+  g_clear_object (&self->kw_down1_pipe);
+  g_clear_object (&self->kw_down2_pipe);
+  g_clear_object (&self->kw_up_pipe);
+  g_clear_object (&self->kw_half_fb.pipeline);
+  g_clear_object (&self->kw_quarter_fb.pipeline);
+  g_clear_object (&self->kw_out_fb.pipeline);
 
   G_OBJECT_CLASS (fb_blur_effect_parent_class)->finalize (object);
 }
@@ -1625,10 +1932,15 @@ fb_blur_effect_init (FbBlurEffect *self)
   self->mask_ish_uc_uniform = -1;
   self->mask_ish_l_uniform = -1;
   self->mask_ish_lc_uniform = -1;
+  self->mask_figma0_uniform = -1;
+  self->mask_figma1_uniform = -1;
   self->raw_uv[0] = 1.f;
   self->raw_uv[1] = 1.f;
   self->raw_uv[2] = 0.f;
   self->raw_uv[3] = 0.f;
+  self->mask_cache_valid = FALSE;
+  self->cache_raw_tex = NULL;
+  self->cache_layer0_tex = NULL;
 }
 
 FbBlurEffect *

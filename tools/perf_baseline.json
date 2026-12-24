@@ -1,0 +1,144 @@
+{
+  "timestamp": "2026-12-25T00:43:06+0530",
+  "gnome_shell": {
+    "pid": 177538,
+    "threads": 36,
+    "cpu_avg_pct": 7.49,
+    "cpu_max_pct": 11.99,
+    "rss_avg_mb": 389.3,
+    "rss_max_mb": 389.3,
+    "samples": 8
+  },
+  "shader_audit": {
+    "path": "/home/tonikroos/.local/share/gnome-shell/extensions/frost@tonikroos/blur-src/src/rounded-blur-effect.c",
+    "fb_raw_downscale": 1.0,
+    "shader_texture2d_sites": 25,
+    "clutter_blur_node_sites": 2,
+    "flat_center_fast_path": true,
+    "zero_blur_bypass": true,
+    "figma_1tap_dispersion_fast_path": true,
+    "total_presets": 14,
+    "figma_enabled_presets": 0,
+    "classic_enabled_presets": 14
+  },
+  "workload_estimate": {
+    "total_element_pixels": 864736,
+    "total_rim_pixels": 363348,
+    "rim_share_pct": 42.0,
+    "total_blur_fbo_pixels": 864736,
+    "elements": [
+      {
+        "id": "qs_media",
+        "size": "160x160",
+        "pixels": 25600,
+        "depth_px": 33.6,
+        "rim_ratio_pct": 66.4,
+        "blur_fbo_px": 25600
+      },
+      {
+        "id": "qs_slider",
+        "size": "336x72",
+        "pixels": 24192,
+        "depth_px": 15.1,
+        "rim_ratio_pct": 47.2,
+        "blur_fbo_px": 24192
+      },
+      {
+        "id": "qs_toggle",
+        "size": "160x72",
+        "pixels": 11520,
+        "depth_px": 15.1,
+        "rim_ratio_pct": 53.0,
+        "blur_fbo_px": 11520
+      },
+      {
+        "id": "qs_sys",
+        "size": "52x52",
+        "pixels": 2704,
+        "depth_px": 10.9,
+        "rim_ratio_pct": 66.4,
+        "blur_fbo_px": 2704
+      },
+      {
+        "id": "qs_card",
+        "size": "160x72",
+        "pixels": 11520,
+        "depth_px": 15.1,
+        "rim_ratio_pct": 53.0,
+        "blur_fbo_px": 11520
+      },
+      {
+        "id": "dock",
+        "size": "620x74",
+        "pixels": 45880,
+        "depth_px": 15.5,
+        "rim_ratio_pct": 44.9,
+        "blur_fbo_px": 45880
+      },
+      {
+        "id": "window",
+        "size": "560x380",
+        "pixels": 212800,
+        "depth_px": 42.0,
+        "rim_ratio_pct": 33.8,
+        "blur_fbo_px": 212800
+      },
+      {
+        "id": "menu",
+        "size": "320x260",
+        "pixels": 83200,
+        "depth_px": 42.0,
+        "rim_ratio_pct": 50.1,
+        "blur_fbo_px": 83200
+      },
+      {
+        "id": "modal",
+        "size": "420x190",
+        "pixels": 79800,
+        "depth_px": 39.9,
+        "rim_ratio_pct": 53.0,
+        "blur_fbo_px": 79800
+      },
+      {
+        "id": "folder",
+        "size": "520x420",
+        "pixels": 218400,
+        "depth_px": 42.0,
+        "rim_ratio_pct": 32.9,
+        "blur_fbo_px": 218400
+      },
+      {
+        "id": "switcher",
+        "size": "520x130",
+        "pixels": 67600,
+        "depth_px": 27.3,
+        "rim_ratio_pct": 48.1,
+        "blur_fbo_px": 67600
+      },
+      {
+        "id": "notif",
+        "size": "380x96",
+        "pixels": 36480,
+        "depth_px": 20.2,
+        "rim_ratio_pct": 48.2,
+        "blur_fbo_px": 36480
+      },
+      {
+        "id": "osd",
+        "size": "260x100",
+        "pixels": 26000,
+        "depth_px": 21.0,
+        "rim_ratio_pct": 51.4,
+        "blur_fbo_px": 26000
+      },
+      {
+        "id": "cal_events",
+        "size": "280x68",
+        "pixels": 19040,
+        "depth_px": 14.3,
+        "rim_ratio_pct": 47.9,
+        "blur_fbo_px": 19040
+      }
+    ]
+  }
+}
