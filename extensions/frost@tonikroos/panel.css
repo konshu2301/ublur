@@ -9,7 +9,7 @@
   background-color: #161618 !important;
 }
 
-/* Figma: SF Pro Semibold 13.1px / 16px line (macOS menu bar), 5px gap */
+/* uBlur: SF Pro Semibold 13.1px / 16px line (macOS menu bar), 5px gap */
 #panel .panel-button, #panel .clock, #panel .system-status-icon, #panel StLabel {
   font-family: "SF Pro Display";
   font-size: 14.3px;
@@ -22,7 +22,7 @@
 #panel .system-status-icon { icon-size: 17px; }
 #panel { height: 35px; }
 
-/* Dock liquid glass, values read from Figma "Dock Background":
+/* Dock liquid glass, values read from uBlur "Dock Background":
    fills rgba(77,77,77,.3) lum + rgba(26,26,26,.1) + rgba(255,255,255,.08) lighten,
    0.5px ring rgba(0,0,0,.25), glass inset shadows #808080 2.5px / #161616 16px */
 #dashtodockContainer .dash-background {
