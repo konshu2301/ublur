@@ -52,7 +52,7 @@ pkg = import('pkgconfig')
 pkg.generate(
   gnome_rounded_blur,
   name: 'frost-blur',
-  description: 'Library providing FrostBlur.BlurEffect with Figma squircle corner support',
+  description: 'Library providing FrostBlur.BlurEffect with uBlur squircle corner support',
   version: project_version,
   filebase: 'frost-blur-' + api_version,
   subdirs: 'frost-blur-' + api_version,
