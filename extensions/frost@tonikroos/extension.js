@@ -1,3 +1,4 @@
+import Cairo from 'cairo';
 import Clutter from 'gi://Clutter';
 import GIRepository from 'gi://GIRepository?version=3.0';
 import Gio from 'gi://Gio';
@@ -5,6 +6,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
+import UPower from 'gi://UPowerGlib';
 import * as Mpris from 'resource:///org/gnome/shell/ui/mpris.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ShellSlider from 'resource:///org/gnome/shell/ui/slider.js';
@@ -643,9 +645,225 @@ export default class FrostExtension extends Extension {
         } catch (e) {
             console.error(`frost order: ${e}`);
         }
+        this._setupBatteryIcon(qs);
+    }
+
+    _roundedPolyPath(cr, pts, radii) {
+        const n = pts.length;
+        for (let i = 0; i < n; i++) {
+            const prev = pts[(i - 1 + n) % n];
+            const curr = pts[i];
+            const next = pts[(i + 1) % n];
+            const r = radii[i] ?? 0.6;
+            const v1x = prev[0] - curr[0];
+            const v1y = prev[1] - curr[1];
+            const v2x = next[0] - curr[0];
+            const v2y = next[1] - curr[1];
+            const len1 = Math.hypot(v1x, v1y) || 1;
+            const len2 = Math.hypot(v2x, v2y) || 1;
+            const d = Math.min(r, len1 * 0.42, len2 * 0.42);
+            const sx = curr[0] + (v1x / len1) * d;
+            const sy = curr[1] + (v1y / len1) * d;
+            const ex = curr[0] + (v2x / len2) * d;
+            const ey = curr[1] + (v2y / len2) * d;
+            if (i === 0)
+                cr.moveTo(sx, sy);
+            else
+                cr.lineTo(sx, sy);
+            cr.curveTo(curr[0], curr[1], curr[0], curr[1], ex, ey);
+        }
+        cr.closePath();
+    }
+
+    _setupBatteryIcon(qs) {
+        if (this._battUi)
+            return;
+        const sys = qs?._system;
+        const ind = sys?._indicator;
+        const pctLabel = sys?._percentageLabel;
+        const toggle = sys?._systemItem?.powerToggle;
+        if (!sys || !ind || !pctLabel || !toggle)
+            return;
+
+        const canvas = new St.DrawingArea({
+            style_class: 'frost-battery-canvas',
+            width: 28,
+            height: 18,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        const state = {
+            pct: 100,
+            charging: false,
+            present: true,
+        };
+
+        const sync = () => {
+            const proxy = toggle._proxy;
+            state.present = Boolean(toggle.visible && (proxy?.IsPresent ?? true));
+            if (!state.present) {
+                canvas.hide();
+                ind.show();
+                pctLabel.remove_style_class_name('frost-battery-pct');
+                return;
+            }
+            state.pct = Math.max(0, Math.min(100, Number(proxy?.Percentage ?? 100)));
+            const devState = proxy?.State ?? 0;
+            state.charging =
+                devState === UPower.DeviceState.CHARGING ||
+                (devState === UPower.DeviceState.PENDING_CHARGE &&
+                    Boolean(proxy?.ChargeThresholdEnabled));
+            ind.hide();
+            canvas.show();
+            pctLabel.add_style_class_name('frost-battery-pct');
+            // Always pop percentage out beside battery while charging
+            pctLabel.visible = state.charging
+                ? true
+                : (sys._desktopSettings?.get_boolean('show-battery-percentage') ?? true);
+            canvas.queue_repaint();
+        };
+
+        const roundedRect = (cr, x, y, w, h, r) => {
+            const rr = Math.min(r, w / 2, h / 2);
+            cr.newSubPath();
+            cr.arc(x + w - rr, y + rr, rr, -Math.PI / 2, 0);
+            cr.arc(x + w - rr, y + h - rr, rr, 0, Math.PI / 2);
+            cr.arc(x + rr, y + h - rr, rr, Math.PI / 2, Math.PI);
+            cr.arc(x + rr, y + rr, rr, Math.PI, 3 * Math.PI / 2);
+            cr.closePath();
+        };
+
+        const repaintId = canvas.connect('repaint', area => {
+            const cr = area.get_context();
+            const [aw, ah] = area.get_surface_size();
+            cr.setOperator(Cairo.Operator.CLEAR);
+            cr.paint();
+            cr.setOperator(Cairo.Operator.OVER);
+
+            // Normalized 32x20 coordinate system matching the pill battery + spark geometry
+            const sx = aw / 32;
+            const sy = ah / 20;
+            const k = Math.min(sx, sy);
+            const ox = (aw - 32 * k) / 2;
+            const oy = (ah - 20 * k) / 2;
+
+            cr.save();
+            cr.translate(ox, oy);
+            cr.scale(k, k);
+
+            const bx = 2.0, by = 3.5, bw = 24.0, bh = 13.0, br = 4.2;
+
+            // Terminal cap on the right side (rounded dome wedge)
+            cr.newSubPath();
+            cr.moveTo(27.0, 7.15);
+            cr.curveTo(28.35, 7.6, 28.85, 8.65, 28.85, 10.0);
+            cr.curveTo(28.85, 11.35, 28.35, 12.4, 27.0, 12.85);
+            cr.closePath();
+            cr.setSourceRGBA(1, 1, 1, state.pct >= 98 || state.charging ? 0.92 : 0.42);
+            cr.fill();
+
+            // Battery pill body background track
+            roundedRect(cr, bx, by, bw, bh, br);
+            cr.setSourceRGBA(1, 1, 1, state.charging ? 0.34 : 0.30);
+            cr.fill();
+
+            // Live smooth fill inside the pill body
+            const fillW = Math.max(br * 0.45, Math.min(bw, bw * (state.pct / 100)));
+            if (state.pct > 0) {
+                cr.save();
+                roundedRect(cr, bx, by, bw, bh, br);
+                cr.clip();
+                const isLow = !state.charging && state.pct <= 20;
+                if (isLow)
+                    cr.setSourceRGBA(1.0, 0.27, 0.23, 0.95);
+                else
+                    cr.setSourceRGBA(1, 1, 1, 0.95);
+                roundedRect(cr, bx, by, fillW, bh, state.pct >= 98 ? br : 2.0);
+                cr.fill();
+                cr.restore();
+            }
+
+            if (state.charging) {
+                // Exact rounded tilted lightning spark matching the reference shape & radii
+                const boltPts = [
+                    [16.0, 1.8],   // top tip (above battery top edge)
+                    [8.8, 10.9],   // mid-left outer elbow
+                    [13.3, 10.9],  // mid-left inner bend
+                    [11.9, 18.2],  // bottom tip (below battery bottom edge)
+                    [19.2, 9.1],   // mid-right outer elbow
+                    [14.7, 9.1],   // mid-right inner bend
+                ];
+                const boltRadii = [0.75, 0.95, 0.55, 0.75, 0.95, 0.55];
+
+                // Transparent knockout cutout gap splitting left/right battery halves cleanly
+                cr.setOperator(Cairo.Operator.CLEAR);
+                this._roundedPolyPath(cr, boltPts, boltRadii);
+                cr.setLineJoin(Cairo.LineJoin.ROUND);
+                cr.setLineCap(Cairo.LineCap.ROUND);
+                cr.setLineWidth(3.1);
+                cr.strokePreserve();
+                cr.fill();
+
+                // Crisp solid white rounded spark
+                cr.setOperator(Cairo.Operator.OVER);
+                this._roundedPolyPath(cr, boltPts, boltRadii);
+                cr.setSourceRGBA(1, 1, 1, 0.98);
+                cr.fillPreserve();
+                cr.setLineWidth(0.35);
+                cr.stroke();
+            }
+
+            cr.restore();
+            cr.$dispose();
+        });
+
+        const idx = sys.get_children().indexOf(pctLabel);
+        if (idx >= 0)
+            sys.insert_child_at_index(canvas, idx);
+        else
+            sys.add_child(canvas);
+
+        const sigs = [];
+        const watch = (obj, signal) => {
+            if (obj?.connect)
+                sigs.push([obj, obj.connect(signal, sync)]);
+        };
+        watch(toggle, 'notify::visible');
+        watch(toggle, 'notify::gicon');
+        watch(toggle, 'notify::title');
+        watch(toggle._proxy, 'g-properties-changed');
+        watch(sys._desktopSettings, 'changed::show-battery-percentage');
+
+        this._battUi = {sys, ind, pctLabel, canvas, repaintId, sigs};
+        sync();
+    }
+
+    _teardownBatteryIcon() {
+        const b = this._battUi;
+        if (!b)
+            return;
+        this._battUi = null;
+        try {
+            for (const [obj, id] of b.sigs) {
+                try {
+                    obj.disconnect(id);
+                } catch (_e) {
+                    // already destroyed
+                }
+            }
+            if (b.repaintId)
+                b.canvas.disconnect(b.repaintId);
+            b.canvas.destroy();
+            b.pctLabel.remove_style_class_name('frost-battery-pct');
+            b.ind.show();
+            b.sys._sync?.();
+        } catch (e) {
+            console.error(`frost battery teardown: ${e}`);
+        }
     }
 
     _unsplitQs() {
+        this._teardownBatteryIcon();
         const s = this._qsSplit;
         if (!s)
             return;

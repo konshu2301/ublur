@@ -445,7 +445,16 @@
 #panel .panel-button.clock-display, #panel #panelDateMenu { min-width: 0; }
 .frost-qs-icons { spacing: 0; padding: 0; }
 .frost-qs-icons > StIcon, .frost-qs-icons .system-status-icon { min-width: 40px; }
-.frost-qs-battery { padding: 0 4px; }
+.frost-qs-battery { padding: 0 6px 0 4px; spacing: 0; }
+.frost-qs-battery .power-status { spacing: 5px; }
+.frost-battery-canvas { margin: 0; padding: 0; }
+.frost-battery-pct {
+  margin-left: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+  font-feature-settings: "tnum";
+}
 
 #panel .panel-button.bp-wifi-btn { min-width: 40px; width: 40px; }
 #panel .panel-button.bp-wifi-btn StDrawingArea { margin: 0; }
