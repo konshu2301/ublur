@@ -1,0 +1,173 @@
+name: uBlur CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-and-syntax:
+    name: Static, Branding & Syntax Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Branding guard (no forbidden references)
+        run: |
+          if grep -rni "figma" . --exclude-dir=.git --exclude-dir=__pycache__ --exclude=ci.yml; then
+            echo "::error::Found forbidden 'figma' reference; use 'ublur'."
+            exit 1
+          fi
+          echo "Branding guard passed."
+
+      - name: Validate JSON files
+        run: |
+          python3 -m json.tool tools/perf_baseline.json > /dev/null
+          python3 -m json.tool extensions/frost@tonikroos/metadata.json > /dev/null
+          echo "JSON validation passed."
+
+      - name: Validate Python scripts
+        run: |
+          python3 -m py_compile tools/studio_server.py tools/perf_harness.py
+          echo "Python syntax check passed."
+
+      - name: Validate GNOME extension JS
+        run: |
+          node --input-type=module --check < extensions/frost@tonikroos/extension.js
+          echo "extension.js syntax check passed."
+
+      - name: Validate HTML tool inline JS
+        run: |
+          node -e '
+            const fs = require("fs");
+            for (const file of ["tools/liquid-glass-studio.html", "tools/liquid-glass-playground.html"]) {
+              const html = fs.readFileSync(file, "utf8");
+              const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
+              if (!scripts.length) throw new Error(`No <script> found in ${file}`);
+              scripts.forEach((m, i) => {
+                if (m[1].trim()) new Function(m[1]);
+                console.log(`${file} script[${i}] OK`);
+              });
+            }
+          '
+
+  shader-perf-and-visual-guards:
+    name: Performance & Visual Consistency Guards
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify performance baseline invariants
+        run: |
+          python3 - <<'PY'
+          import json, sys
+
+          with open("tools/perf_baseline.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          audit = data.get("shader_audit", {})
+          shell = data.get("gnome_shell", {})
+
+          checks = [
+              ("flat_center_fast_path", audit.get("flat_center_fast_path") is True),
+              ("zero_blur_bypass", audit.get("zero_blur_bypass") is True),
+              ("ublur_1tap_dispersion_fast_path", audit.get("ublur_1tap_dispersion_fast_path") is True),
+              ("cpu_avg_pct <= 25", shell.get("cpu_avg_pct", 999) <= 25.0),
+              ("rss_avg_mb <= 1024", shell.get("rss_avg_mb", 9999) <= 1024.0),
+          ]
+          failed = [name for name, ok in checks if not ok]
+          if failed:
+              print(f"Baseline guard failed: {failed}", file=sys.stderr)
+              sys.exit(1)
+          print("Performance baseline invariants OK.")
+          PY
+
+      - name: Verify Studio shader & geometry invariants
+        run: |
+          python3 - <<'PY'
+          import sys
+
+          with open("tools/liquid-glass-studio.html", "r", encoding="utf-8") as f:
+              studio = f.read()
+
+          required = [
+              "sdDirectPoly",
+              "flatGate",
+              "BASE_OPTICS",
+              "th = (Math.PI / 4) * Math.min(s, 1.0)",
+              "buildZip",
+              "readZip",
+          ]
+          missing = [token for token in required if token not in studio]
+          if missing:
+              print(f"Studio invariant check failed, missing: {missing}", file=sys.stderr)
+              sys.exit(1)
+          print("Studio shader & geometry invariants OK.")
+          PY
+
+      - name: Verify C/GLSL shader source invariants
+        run: |
+          python3 - <<'PY'
+          import sys
+
+          src = "extensions/frost@tonikroos/blur-src/src/rounded-blur-effect.c"
+          with open(src, "r", encoding="utf-8") as f:
+              code = f.read()
+
+          required = [
+              "fb_blur_effect",
+              "uBlur",
+          ]
+          missing = [token for token in required if token not in code]
+          if missing:
+              print(f"Shader C invariant check failed, missing: {missing}", file=sys.stderr)
+              sys.exit(1)
+          print("C/GLSL shader invariants OK.")
+          PY
+
+  ubuntu-build-check:
+    name: Ubuntu / GNOME Extension Build Safety
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build pkg-config gcc libglib2.0-dev gobject-introspection libgirepository1.0-dev
+
+      - name: Check libmutter version and build when GNOME >= 50
+        run: |
+          if pkg-config --exists 'libmutter-50' || pkg-config --exists 'libmutter-18'; then
+            meson setup /tmp/ublur-build extensions/frost@tonikroos/blur-src --libdir=lib
+            ninja -C /tmp/ublur-build
+            echo "Full FrostBlur C/GIR build passed."
+          else
+            echo "Skipping full Mutter 50+ link on $(lsb_release -ds); validating Meson files and extension layout."
+            test -f extensions/frost@tonikroos/blur-src/meson.build
+            test -f extensions/frost@tonikroos/blur-src/src/meson.build
+            test -f extensions/frost@tonikroos/blur-src/src/rounded-blur-effect.c
+            test -f extensions/frost@tonikroos/blur-src/src/rounded-blur-mode.c
+            test -f extensions/frost@tonikroos/extension.js
+            test -f extensions/frost@tonikroos/metadata.json
+            test -f extensions/frost@tonikroos/panel.css
+            echo "Extension structure verified for Ubuntu safety."
+          fi
