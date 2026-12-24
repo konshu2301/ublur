@@ -15,7 +15,7 @@ import * as SwitcherPopup from 'resource:///org/gnome/shell/ui/switcherPopup.js'
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-// Prefer the extension's bundled FrostBlur library (Figma squircle mask + opacity-aware fade).
+// Prefer the extension's bundled FrostBlur library (uBlur squircle mask + opacity-aware fade).
 let Blur = null;
 let hasSmoothing = false;
 try {
