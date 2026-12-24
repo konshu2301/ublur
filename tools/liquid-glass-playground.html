@@ -182,15 +182,15 @@
       <h1>FrostBlur Liquid Glass Lab</h1>
       <p>Exact GLSL shader preview — drag the glass card</p>
       <div class="row-btns" style="margin-top:8px">
-        <button class="btn active" id="tabFigma" title="Exact Figma Glass Inspector controls">Figma Mode</button>
+        <button class="btn active" id="tabuBlur" title="Exact uBlur Glass Inspector controls">uBlur Mode</button>
         <button class="btn" id="tabAdv" title="Full FrostBlur GLSL shader controls">Advanced</button>
       </div>
     </div>
     <div class="controls">
-      <div class="group" id="figmaPanel">
-        <div class="group-title">Figma Glass Inspector</div>
-        <div id="grp-figma"></div>
-        <div class="row-btns" id="figmaFrostChips" style="margin-top:6px">
+      <div class="group" id="ublurPanel">
+        <div class="group-title">uBlur Glass Inspector</div>
+        <div id="grp-ublur"></div>
+        <div class="row-btns" id="ublurFrostChips" style="margin-top:6px">
           <button class="btn active" data-ff="0">0</button>
           <button class="btn" data-ff="2">F2</button>
           <button class="btn" data-ff="5">F5</button>
@@ -198,28 +198,28 @@
           <button class="btn" data-ff="18">F18</button>
         </div>
         <div class="group-title" style="margin-top:10px">Shape Size &amp; Radius</div>
-        <div class="row-btns" id="figmaShapes" style="margin-bottom:6px">
+        <div class="row-btns" id="ublurShapes" style="margin-bottom:6px">
           <button class="btn active" data-fshape="card">392×138</button>
           <button class="btn" data-fshape="capsule">92×138</button>
           <button class="btn" data-fshape="dock">Dock</button>
           <button class="btn" data-fshape="circle">Circle</button>
         </div>
-        <div id="grp-figma-geom"></div>
+        <div id="grp-ublur-geom"></div>
         <label class="toggle-row" style="margin-top:8px">
           <span>Show text inside glass</span>
-          <input type="checkbox" id="chkOverlayTextFigma" checked />
+          <input type="checkbox" id="chkOverlayTextuBlur" checked />
         </label>
         <div class="row-btns" style="margin-top:8px">
-          <button class="btn" id="btnExportFigma" title="Export all Figma + Advanced tweaks as JSON">Export JSON</button>
-          <button class="btn" id="btnImportFigma" title="Import a JSON preset">Import JSON</button>
+          <button class="btn" id="btnExportuBlur" title="Export all uBlur + Advanced tweaks as JSON">Export JSON</button>
+          <button class="btn" id="btnImportuBlur" title="Import a JSON preset">Import JSON</button>
         </div>
       </div>
       <div id="advPanel" style="display:none">
       <div class="group">
         <div class="group-title">Presets &amp; Config</div>
         <div class="presets" id="presets">
-          <button class="btn active" data-preset="current">Figma D33 Pill</button>
-          <button class="btn" data-preset="figmaCapsule">Figma D100 Cap</button>
+          <button class="btn active" data-preset="current">uBlur D33 Pill</button>
+          <button class="btn" data-preset="ublurCapsule">uBlur D100 Cap</button>
           <button class="btn" data-preset="tahoeClear">Tahoe Clear</button>
           <button class="btn" data-preset="tahoeFrost">Tahoe Frost</button>
           <button class="btn" data-preset="liquidPrism">Liquid Prism</button>
@@ -319,7 +319,7 @@ const DEFAULTS = {
   refractSign: 1,       // +1 concave (+refract) — live FrostBlur v3 build
   smoothNormal: 1,      // 1 = crease-free C¹ smin interior normal, 0 = raw 1px SDF
   creaseSmooth: 1.50,   // smoothing width factor relative to bevel depth
-  lightAngle: -45,      // Figma Light Angle (deg)
+  lightAngle: -45,      // uBlur Light Angle (deg)
   depthRatio: 1.00,     // 0.01..1.00 of min(w,h)/2
   maxDepth: 92,         // px
   slopePow: 2.60,       // dome curvature
@@ -355,7 +355,7 @@ const DEFAULTS = {
 
 const PRESETS = {
   current: { ...DEFAULTS },
-  figmaCapsule: {
+  ublurCapsule: {
     ...DEFAULTS,
     shape: 'capsule', cornerRadius: 46,
     refractSign: -1, depthRatio: 1.00, maxDepth: 160, slopePow: 1.0, slopeGain: 1.55, thick: 96,
@@ -487,10 +487,10 @@ function syncUI() {
   document.querySelectorAll('#shapes .btn').forEach(b => b.classList.toggle('active', b.dataset.shape === state.shape));
   document.querySelectorAll('#bgs .btn').forEach(b => b.classList.toggle('active', b.dataset.bg === state.bg));
   document.querySelectorAll('#frostPresets .btn').forEach(b => b.classList.toggle('active', Math.abs(parseFloat(b.dataset.frost) - state.blurPx) < 0.25));
-  syncFigmaUI();
+  syncuBlurUI();
 }
 
-const figmaState = {
+const ublurState = {
   lightAngle: -45,
   lightIntensity: 60,
   refraction: 72,
@@ -500,7 +500,7 @@ const figmaState = {
   splay: 0
 };
 
-const FIGMA_SLIDERS = [
+const UBLUR_SLIDERS = [
   ['lightAngle',     'Light Angle',     -180, 180, 1, v => `${v}°`],
   ['lightIntensity', 'Light Intensity',    0, 100, 1, v => `${v}%`],
   ['refraction',     'Refraction',         0, 100, 1, v => `${v}`],
@@ -510,34 +510,34 @@ const FIGMA_SLIDERS = [
   ['splay',          'Splay',              0, 100, 1, v => `${v}`],
 ];
 
-const figmaRefs = {};
+const ublurRefs = {};
 {
-  const host = document.getElementById('grp-figma');
-  for (const [key, label, min, max, step, fmt] of FIGMA_SLIDERS) {
+  const host = document.getElementById('grp-ublur');
+  for (const [key, label, min, max, step, fmt] of UBLUR_SLIDERS) {
     const wrap = document.createElement('div');
     wrap.className = 'ctrl';
-    wrap.innerHTML = `<div class="ctrl-top"><span>${label}</span><span class="val" id="fval-${key}">${fmt(figmaState[key])}</span></div>
-      <input type="range" id="fin-${key}" min="${min}" max="${max}" step="${step}" value="${figmaState[key]}" />`;
+    wrap.innerHTML = `<div class="ctrl-top"><span>${label}</span><span class="val" id="fval-${key}">${fmt(ublurState[key])}</span></div>
+      <input type="range" id="fin-${key}" min="${min}" max="${max}" step="${step}" value="${ublurState[key]}" />`;
     host.appendChild(wrap);
     const input = wrap.querySelector('input');
     const valEl = wrap.querySelector('.val');
-    figmaRefs[key] = { input, valEl, fmt };
+    ublurRefs[key] = { input, valEl, fmt };
     input.addEventListener('input', () => {
-      figmaState[key] = parseFloat(input.value);
-      valEl.textContent = fmt(figmaState[key]);
-      applyFigmaToState();
+      ublurState[key] = parseFloat(input.value);
+      valEl.textContent = fmt(ublurState[key]);
+      applyuBlurToState();
     });
   }
 }
 
-function applyFigmaToState() {
-  const L = figmaState.lightIntensity / 100;
-  const R = figmaState.refraction / 100;
-  const D = figmaState.depth / 100;
-  const Disp = figmaState.dispersion / 100;
-  const S = figmaState.splay / 100;
+function applyuBlurToState() {
+  const L = ublurState.lightIntensity / 100;
+  const R = ublurState.refraction / 100;
+  const D = ublurState.depth / 100;
+  const Disp = ublurState.dispersion / 100;
+  const S = ublurState.splay / 100;
 
-  state.lightAngle = figmaState.lightAngle;
+  state.lightAngle = ublurState.lightAngle;
   state.smoothNormal = 1;
   state.creaseSmooth = 1.50;
   state.depthRatio = Math.max(0.01, D);
@@ -547,38 +547,38 @@ function applyFigmaToState() {
   state.slopePow = +(2.60 - S * 1.70).toFixed(2);
   state.iorSpread = +(Disp * 0.28).toFixed(3);
   state.prismTint = +(Disp * 0.30).toFixed(2);
-  state.blurPx = figmaState.frost;
+  state.blurPx = ublurState.frost;
   state.fresnel = +(L * 0.63).toFixed(2);          // 0.00 @ 0%, 0.38 @ 60%, 0.63 @ 100%
   state.keyLobe = +(L * 1.00).toFixed(2);          // 0.00 @ 0%, 0.60 @ 60%, 1.00 @ 100%
   state.bounceLobe = +(L * 0.57).toFixed(2);       // 0.00 @ 0%, 0.34 @ 60%, 0.57 @ 100%
   state.baseRim = +(L * 0.09).toFixed(2);          // 0.00 @ 0%, 0.05 @ 60%, 0.09 @ 100%
-  // Measured Figma law: constant bipolar amplitude (±7/255 at 100% Light) — Depth only widens the gradient
+  // Measured uBlur law: constant bipolar amplitude (±7/255 at 100% Light) — Depth only widens the gradient
   state.innerShadow = +(L * 0.20).toFixed(2);
   syncUI();
   updatePrompt();
 }
 
-function syncFigmaUI() {
-  for (const [k, ref] of Object.entries(figmaRefs)) {
-    ref.input.value = figmaState[k];
-    ref.valEl.textContent = ref.fmt(figmaState[k]);
+function syncuBlurUI() {
+  for (const [k, ref] of Object.entries(ublurRefs)) {
+    ref.input.value = ublurState[k];
+    ref.valEl.textContent = ref.fmt(ublurState[k]);
   }
-  document.querySelectorAll('#figmaFrostChips .btn').forEach(b =>
-    b.classList.toggle('active', Math.abs(parseFloat(b.dataset.ff) - figmaState.frost) < 0.25));
-  document.querySelectorAll('#figmaShapes .btn').forEach(b =>
+  document.querySelectorAll('#ublurFrostChips .btn').forEach(b =>
+    b.classList.toggle('active', Math.abs(parseFloat(b.dataset.ff) - ublurState.frost) < 0.25));
+  document.querySelectorAll('#ublurShapes .btn').forEach(b =>
     b.classList.toggle('active', b.dataset.fshape === state.shape));
-  if (typeof figmaGeomRefs !== 'undefined') {
-    for (const [k, ref] of Object.entries(figmaGeomRefs)) {
+  if (typeof ublurGeomRefs !== 'undefined') {
+    for (const [k, ref] of Object.entries(ublurGeomRefs)) {
       ref.input.value = state[k];
       ref.valEl.textContent = ref.fmt(state[k]);
     }
   }
-  document.getElementById('chkOverlayTextFigma').checked = state.overlayText;
+  document.getElementById('chkOverlayTextuBlur').checked = state.overlayText;
 }
 
-const figmaGeomRefs = {};
+const ublurGeomRefs = {};
 {
-  const host = document.getElementById('grp-figma-geom');
+  const host = document.getElementById('grp-ublur-geom');
   const items = [
     ['shapeW',       'Width',  48, 760, 2, v => `${v}px`],
     ['shapeH',       'Height', 48, 420, 2, v => `${v}px`],
@@ -592,7 +592,7 @@ const figmaGeomRefs = {};
     host.appendChild(wrap);
     const input = wrap.querySelector('input');
     const valEl = wrap.querySelector('.val');
-    figmaGeomRefs[key] = { input, valEl, fmt };
+    ublurGeomRefs[key] = { input, valEl, fmt };
     input.addEventListener('input', () => {
       state[key] = parseFloat(input.value);
       valEl.textContent = fmt(state[key]);
@@ -601,7 +601,7 @@ const figmaGeomRefs = {};
     });
   }
 }
-document.querySelectorAll('#figmaShapes .btn').forEach(btn => {
+document.querySelectorAll('#ublurShapes .btn').forEach(btn => {
   btn.onclick = () => {
     state.shape = btn.dataset.fshape;
     state.shapeW = SHAPES[state.shape].w;
@@ -612,26 +612,26 @@ document.querySelectorAll('#figmaShapes .btn').forEach(btn => {
   };
 });
 
-document.getElementById('tabFigma').onclick = () => {
-  document.getElementById('tabFigma').classList.add('active');
+document.getElementById('tabuBlur').onclick = () => {
+  document.getElementById('tabuBlur').classList.add('active');
   document.getElementById('tabAdv').classList.remove('active');
-  document.getElementById('figmaPanel').style.display = '';
+  document.getElementById('ublurPanel').style.display = '';
   document.getElementById('advPanel').style.display = 'none';
 };
 document.getElementById('tabAdv').onclick = () => {
   document.getElementById('tabAdv').classList.add('active');
-  document.getElementById('tabFigma').classList.remove('active');
-  document.getElementById('figmaPanel').style.display = 'none';
+  document.getElementById('tabuBlur').classList.remove('active');
+  document.getElementById('ublurPanel').style.display = 'none';
   document.getElementById('advPanel').style.display = '';
 };
-document.getElementById('chkOverlayTextFigma').onchange = e => {
+document.getElementById('chkOverlayTextuBlur').onchange = e => {
   state.overlayText = e.target.checked;
   document.getElementById('chkOverlayText').checked = state.overlayText;
 };
-document.querySelectorAll('#figmaFrostChips .btn').forEach(btn => {
+document.querySelectorAll('#ublurFrostChips .btn').forEach(btn => {
   btn.onclick = () => {
-    figmaState.frost = parseFloat(btn.dataset.ff);
-    applyFigmaToState();
+    ublurState.frost = parseFloat(btn.dataset.ff);
+    applyuBlurToState();
   };
 });
 
@@ -692,7 +692,7 @@ function exportPresetJSON() {
   const payload = {
     version: 2,
     name: 'frostblur-liquid-glass-preset',
-    figma: { ...figmaState },
+    ublur: { ...ublurState },
     advanced: { ...state },
     settings: { ...state }
   };
@@ -705,11 +705,11 @@ function exportPresetJSON() {
   URL.revokeObjectURL(url);
 }
 document.getElementById('btnExport').onclick = exportPresetJSON;
-document.getElementById('btnExportFigma').onclick = exportPresetJSON;
+document.getElementById('btnExportuBlur').onclick = exportPresetJSON;
 
 const fileImport = document.getElementById('fileImport');
 document.getElementById('btnImport').onclick = () => fileImport.click();
-document.getElementById('btnImportFigma').onclick = () => fileImport.click();
+document.getElementById('btnImportuBlur').onclick = () => fileImport.click();
 fileImport.onchange = e => {
   const file = e.target.files?.[0];
   if (!file) return;
@@ -723,9 +723,9 @@ fileImport.onchange = e => {
       for (const k of Object.keys(DEFAULTS)) {
         if (k in incoming && typeof incoming[k] === typeof DEFAULTS[k]) state[k] = incoming[k];
       }
-      if (data && typeof data.figma === 'object') {
-        for (const k of Object.keys(figmaState)) {
-          if (k in data.figma && typeof data.figma[k] === typeof figmaState[k]) figmaState[k] = data.figma[k];
+      if (data && typeof data.ublur === 'object') {
+        for (const k of Object.keys(ublurState)) {
+          if (k in data.ublur && typeof data.ublur[k] === typeof ublurState[k]) ublurState[k] = data.ublur[k];
         }
       }
       document.querySelectorAll('#presets .btn').forEach(b => b.classList.remove('active'));
@@ -1019,7 +1019,7 @@ float sd_no_crease(vec2 pos, vec2 size, float k) {
 
 vec3 sampleBlur(vec2 uv, float radiusPx) {
   if (radiusPx < 0.25) return texture2D(u_raw, uv).rgb;
-  // Smooth 3-ring isotropic Gaussian kernel (25 taps) to match Figma Frost 2/5/9/18
+  // Smooth 3-ring isotropic Gaussian kernel (25 taps) to match uBlur Frost 2/5/9/18
   vec2 px = radiusPx / u_res;
   vec3 acc = texture2D(u_raw, uv).rgb * 0.14;
   float wsum = 0.14;
@@ -1051,7 +1051,7 @@ void main() {
   vec3 outCol = bg * (1.0 - dropShadow);
 
   if (m > 0.001) {
-    // True continuous 3D dome-lens heightfield measured from Figma Glass:
+    // True continuous 3D dome-lens heightfield measured from uBlur Glass:
     // Depth scales bevel width up to half of min(width, height)
     float halfMin = min(u_size.x, u_size.y) * 0.5;
     float depth = clamp(halfMin * u_depthRatio, 2.0, min(halfMin, u_maxDepth));
@@ -1130,11 +1130,11 @@ void main() {
     float bounce_lobe = pow(max(dot(n2, -light_dir), 0.0), 2.50);
     float rim = smoothstep(-u_rimWidth, -0.10, dist) * (1.0 - smoothstep(-0.10, 0.50, dist));
     float bevel_sheen = fres * smoothstep(-depth, 0.0, dist) * 0.44;
-    // 3-layer Figma bipolar inner shading measured from dark pill luminance profiles:
+    // 3-layer uBlur bipolar inner shading measured from dark pill luminance profiles:
     //   1) Near (-45°) inner bevel shadow (darkens behind key rim: luma 35 -> 30)
     //   2) Opposite (+135°) inner caustic bounce glow (lifts inside bounce rim: luma 35 -> 39)
     //   3) Asymmetric dual-lobe hairline specular rim (-45° peak + +135° secondary peak)
-    // Symmetric bipolar inner shading measured from Figma (bg=35 -> 28 left / 42 right at 100% Light):
+    // Symmetric bipolar inner shading measured from uBlur (bg=35 -> 28 left / 42 right at 100% Light):
     // Depth controls gradient width; amplitude stays constant and scales only with Light Intensity.
     float bevelBand = smoothstep(0.0, 0.85, rInv);
     float dirKey = max(0.0, dot(n2, light_dir));
