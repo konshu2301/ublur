@@ -83,19 +83,19 @@ def audit_shader(path: Path) -> dict:
     has_flat_fast = "/* Flat center:" in text
     has_zero_blur_bypass = "frost_r > 0.01f" in text
     has_disp_fast = "f_disp < 0.001" in text
-    # Count figma-enabled presets in k_glass_presets
+    # Count ublur-enabled presets in k_glass_presets
     presets_block = re.search(r"k_glass_presets\s*\[.*?\]\s*=\s*\{(.*?)\n\};", text, re.S)
-    figma_enabled = 0
+    ublur_enabled = 0
     total_presets = 0
     if presets_block:
         body = presets_block.group(1)
         rows = re.findall(r"/\*\s*\d+:.*?\*/\s*\{([^\n]+)\}", body)
         total_presets = len(rows)
-        figma_enabled = 0
+        ublur_enabled = 0
         for r in rows:
             braces = re.findall(r"\{([^{}]+)\}", r)
             if len(braces) >= 2 and braces[-2].strip().startswith("1.0f"):
-                figma_enabled += 1
+                ublur_enabled += 1
     return {
         "path": str(path),
         "fb_raw_downscale": downscale,
@@ -103,10 +103,10 @@ def audit_shader(path: Path) -> dict:
         "clutter_blur_node_sites": blur_nodes,
         "flat_center_fast_path": has_flat_fast,
         "zero_blur_bypass": has_zero_blur_bypass,
-        "figma_1tap_dispersion_fast_path": has_disp_fast,
+        "ublur_1tap_dispersion_fast_path": has_disp_fast,
         "total_presets": total_presets,
-        "figma_enabled_presets": figma_enabled,
-        "classic_enabled_presets": total_presets - figma_enabled,
+        "ublur_enabled_presets": ublur_enabled,
+        "classic_enabled_presets": total_presets - ublur_enabled,
     }
 
 
@@ -174,12 +174,12 @@ def main():
         f"Shader: downscale={shader['fb_raw_downscale']}x | "
         f"tex2D_sites={shader['shader_texture2d_sites']} | "
         f"blur_nodes={shader['clutter_blur_node_sites']} | "
-        f"presets={shader['total_presets']} ({shader['figma_enabled_presets']} Figma / {shader['classic_enabled_presets']} Classic)"
+        f"presets={shader['total_presets']} ({shader['ublur_enabled_presets']} uBlur / {shader['classic_enabled_presets']} Classic)"
     )
     print(
         f"Fast paths: flat_center={shader['flat_center_fast_path']} | "
         f"zero_blur_bypass={shader['zero_blur_bypass']} | "
-        f"figma_1tap_disp={shader['figma_1tap_dispersion_fast_path']}"
+        f"ublur_1tap_disp={shader['ublur_1tap_dispersion_fast_path']}"
     )
     print(
         f"Workload (all 14 elements): {work['total_element_pixels']:,} px | "
