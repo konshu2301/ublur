@@ -16,9 +16,9 @@
     "clutter_blur_node_sites": 2,
     "flat_center_fast_path": true,
     "zero_blur_bypass": true,
-    "figma_1tap_dispersion_fast_path": true,
+    "ublur_1tap_dispersion_fast_path": true,
     "total_presets": 14,
-    "figma_enabled_presets": 0,
+    "ublur_enabled_presets": 0,
     "classic_enabled_presets": 14
   },
   "workload_estimate": {
