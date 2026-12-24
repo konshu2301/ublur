@@ -48,8 +48,8 @@ static const gchar *mask_glsl_declarations =
 "uniform vec4 u_ish_uc;                                                    \n"
 "uniform vec4 u_ish_l;                                                     \n"
 "uniform vec4 u_ish_lc;                                                    \n"
-"uniform vec4 u_figma0;                                                    \n"
-"uniform vec4 u_figma1;                                                    \n"
+"uniform vec4 u_ublur0;                                                    \n"
+"uniform vec4 u_ublur1;                                                    \n"
 "                                                                          \n"
 "float fb_sd_squircle(vec2 pos, vec2 size, vec4 geom, vec4 curve)          \n"
 "{                                                                         \n"
@@ -152,11 +152,11 @@ static const gchar *mask_glsl =
 "  float m = 1.0 - smoothstep(-0.7, 0.7, dist);                            \n"
 "  if (u_glass > 0.001 && m > 0.001)                                       \n"
 "    {                                                                     \n"
-"      /* Liquid Glass v4 + Figma Glass formula mode (u_figma0.x > 0.5). */\n"
-"      bool isFigma = (u_figma0.x > 0.5);                                  \n"
+"      /* Liquid Glass v4 + uBlur Glass formula mode (u_ublur0.x > 0.5). */\n"
+"      bool isuBlur = (u_ublur0.x > 0.5);                                  \n"
 "      float halfMin = min(size.x, size.y) * 0.5;                          \n"
-"      float depth = isFigma                                               \n"
-"        ? max(2.0, halfMin * clamp(u_figma1.x / 100.0, 0.0, 1.0))         \n"
+"      float depth = isuBlur                                               \n"
+"        ? max(2.0, halfMin * clamp(u_ublur1.x / 100.0, 0.0, 1.0))         \n"
 "        : clamp(halfMin * u_opt0.x, 2.0, min(halfMin, u_opt0.y));        \n"
 "      bool hasRaw = (u_has_raw > 0.5);                                    \n"
 "      bool fullGlass = (u_glass >= 0.999 && hasRaw);                      \n"
@@ -181,14 +181,14 @@ static const gchar *mask_glsl =
 "            col = texture2D(cogl_sampler0, clamp(uv, 0.001, 0.999)).rgb;  \n"
 "          col = mix(col, u_tint.rgb * a, u_tint.a * u_glass);             \n"
 "        }                                                                 \n"
-"      else if (isFigma)                                                   \n"
+"      else if (isuBlur)                                                   \n"
 "        {                                                                 \n"
-"          /* Exact Figma Glass: inward-folded optical meniscus. */        \n"
+"          /* Exact uBlur Glass: inward-folded optical meniscus. */        \n"
 "          float u = clamp(-dist / depth, 0.0, 1.0);                       \n"
-"          float f_splay = clamp(u_figma0.w, 0.0, 1.0);                    \n"
-"          float f_refr = clamp(u_figma1.y, 0.0, 1.0);                     \n"
-"          float f_disp = clamp(u_figma1.z, 0.0, 1.0);                     \n"
-"          /* Ground-truth fitted Figma Glass (4.015/255 MAE vs real 160x160). */\n"
+"          float f_splay = clamp(u_ublur0.w, 0.0, 1.0);                    \n"
+"          float f_refr = clamp(u_ublur1.y, 0.0, 1.0);                     \n"
+"          float f_disp = clamp(u_ublur1.z, 0.0, 1.0);                     \n"
+"          /* Ground-truth fitted uBlur Glass (4.015/255 MAE vs real 160x160). */\n"
 "          vec2 spine = clamp(lp, -(halfS - vec2(halfMin)), halfS - vec2(halfMin));\n"
 "          vec2 radVec = lp - spine;                                       \n"
 "          float radLen = length(radVec);                                  \n"
@@ -224,13 +224,13 @@ static const gchar *mask_glsl =
 "          else                                                            \n"
 "            col = texture2D(cogl_sampler0, clamp(uv, 0.001, 0.999)).rgb;  \n"
 "          col = mix(col, u_tint.rgb * a, u_tint.a * u_glass);             \n"
-"          float laRad = (u_figma0.y - 90.0) * 0.0174532925;               \n"
+"          float laRad = (u_ublur0.y - 90.0) * 0.0174532925;               \n"
 "          vec2 lDir = vec2(cos(laRad), sin(laRad));                       \n"
 "          float dL = dot(n2, lDir);                                     \n"
 "          float key = pow(max(0.0, dL), mix(3.2, 1.3, f_splay));          \n"
 "          float opp = pow(max(0.0, -dL), mix(3.2, 1.3, f_splay)) * 0.90;  \n"
 "          float rimLine = 1.0 - smoothstep(0.0, 2.0, -dist);              \n"
-"          float fSpec = (rimLine * (0.06 + 0.55 * (key + opp)) + f_splay * rimCurve * 0.14 * (key + opp)) * u_figma0.z * u_glass;\n"
+"          float fSpec = (rimLine * (0.06 + 0.55 * (key + opp)) + f_splay * rimCurve * 0.14 * (key + opp)) * u_ublur0.z * u_glass;\n"
 "          col += vec3(fSpec * a);                                         \n"
 "        }                                                                 \n"
 "      else                                                                \n"
@@ -309,7 +309,7 @@ static const gchar *mask_glsl =
 "          vec3 neutral_spec = vec3(1.0 + u_rim_w.w * n2.x, 1.0, 1.0 - u_rim_w.w * n2.x); \n"
 "          col += neutral_spec * ((wRim * wBias + bevel) * a);             \n"
 "        }                                                                 \n"
-"      /* Figma-exact inner shadows across full card (zero seam cut). */   \n"
+"      /* uBlur-exact inner shadows across full card (zero seam cut). */   \n"
 "      if (u_ish_uc.y > 0.001)                                             \n"
 "        {                                                                 \n"
 "          float sdU = fb_sd_round_rect(lp - u_ish_u.xy, halfS - vec2(u_ish_u.w), max(0.0, rEff - u_ish_u.w)); \n"
@@ -358,8 +358,8 @@ typedef struct
   float ish_uc[4]; /* col (0=black, 1=white), alpha, 0, 0 */
   float ish_l[4];  /* x, y, blur*0.5, spread */
   float ish_lc[4]; /* col (0=black, 1=white), alpha, 0, 0 */
-  float figma0[4]; /* enabled (0/1), lightAngleDeg, lightIntensity01, splay01 */
-  float figma1[4]; /* depthPx, refraction01, dispersion01, frostPx */
+  float ublur0[4]; /* enabled (0/1), lightAngleDeg, lightIntensity01, splay01 */
+  float ublur1[4]; /* depthPx, refraction01, dispersion01, frostPx */
 } FbGlassPreset;
 
 /* Generated from ublur-all-sets.json */
@@ -465,8 +465,8 @@ struct _FbBlurEffect
   int mask_ish_uc_uniform;
   int mask_ish_l_uniform;
   int mask_ish_lc_uniform;
-  int mask_figma0_uniform;
-  int mask_figma1_uniform;
+  int mask_ublur0_uniform;
+  int mask_ublur1_uniform;
 
   FbBlurMode mode;
   float downscale_factor;
@@ -787,10 +787,10 @@ update_mask_uniforms (FbBlurEffect *self,
         cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_l_uniform, 4, 1, p->ish_l);
       if (self->mask_ish_lc_uniform > -1)
         cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ish_lc_uniform, 4, 1, p->ish_lc);
-      if (self->mask_figma0_uniform > -1)
-        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_figma0_uniform, 4, 1, p->figma0);
-      if (self->mask_figma1_uniform > -1)
-        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_figma1_uniform, 4, 1, p->figma1);
+      if (self->mask_ublur0_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ublur0_uniform, 4, 1, p->ublur0);
+      if (self->mask_ublur1_uniform > -1)
+        cogl_pipeline_set_uniform_float (self->mask_fb.pipeline, self->mask_ublur1_uniform, 4, 1, p->ublur1);
       self->cache_preset = preset_idx;
     }
 
@@ -1372,10 +1372,10 @@ ensure_pipelines (FbBlurEffect        *self,
     cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_ish_l");
   self->mask_ish_lc_uniform =
     cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_ish_lc");
-  self->mask_figma0_uniform =
-    cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_figma0");
-  self->mask_figma1_uniform =
-    cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_figma1");
+  self->mask_ublur0_uniform =
+    cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_ublur0");
+  self->mask_ublur1_uniform =
+    cogl_pipeline_get_uniform_location (self->mask_fb.pipeline, "u_ublur1");
   self->mask_cache_valid = FALSE;
   self->cache_layer0_tex = NULL;
 
@@ -1932,8 +1932,8 @@ fb_blur_effect_init (FbBlurEffect *self)
   self->mask_ish_uc_uniform = -1;
   self->mask_ish_l_uniform = -1;
   self->mask_ish_lc_uniform = -1;
-  self->mask_figma0_uniform = -1;
-  self->mask_figma1_uniform = -1;
+  self->mask_ublur0_uniform = -1;
+  self->mask_ublur1_uniform = -1;
   self->raw_uv[0] = 1.f;
   self->raw_uv[1] = 1.f;
   self->raw_uv[2] = 0.f;
