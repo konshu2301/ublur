@@ -36,7 +36,7 @@ def apply_to_pc(payload):
     active = payload.get("set") or {}
     sets = payload.get("sets") or {}
 
-    # 1. Regenerate k_glass_presets[] in rounded-blur-effect.c (Classic + Figma Glass mode)
+    # 1. Regenerate k_glass_presets[] in rounded-blur-effect.c (Classic + uBlur Glass mode)
     preset_order = [
         "qs_media", "qs_slider", "qs_toggle", "qs_sys", "qs_card",
         "dock", "window", "menu", "modal", "folder",
@@ -53,14 +53,14 @@ def apply_to_pc(payload):
             except Exception:
                 tr, tg, tb = 1.0, 1.0, 1.0
             ta = float(p.get("tintAlpha", 0.04))
-            is_f = bool(p.get("figmaMode", False))
-            f_ang = float(p.get("figmaLightAngle", -45.0))
-            f_int = float(p.get("figmaLightIntensity", 60.0)) / 100.0
-            f_ref = float(p.get("figmaRefraction", 100.0)) / 100.0
-            f_dep = float(p.get("figmaDepth", 48.0))
-            f_dsp = float(p.get("figmaDispersion", 100.0)) / 100.0
-            f_fr = float(p.get("figmaFrost", 0.0)) * 0.24
-            f_spl = float(p.get("figmaSplay", 0.0)) / 100.0
+            is_f = bool(p.get("ublurMode", False))
+            f_ang = float(p.get("ublurLightAngle", -45.0))
+            f_int = float(p.get("ublurLightIntensity", 60.0)) / 100.0
+            f_ref = float(p.get("ublurRefraction", 100.0)) / 100.0
+            f_dep = float(p.get("ublurDepth", 48.0))
+            f_dsp = float(p.get("ublurDispersion", 100.0)) / 100.0
+            f_fr = float(p.get("ublurFrost", 0.0)) * 0.24
+            f_spl = float(p.get("ublurSplay", 0.0)) / 100.0
             frost = f_fr if is_f else float(p.get("frost", 4.0))
             u_col = 0.0 if p.get("uMode") == "black" else 1.0
             l_col = 0.0 if p.get("lMode") == "black" else 1.0
