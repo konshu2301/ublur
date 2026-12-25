@@ -99,6 +99,11 @@ jobs:
           print("Performance baseline invariants OK.")
           PY
 
+      - name: Run preset & shader validators
+        run: |
+          python3 tools/validate_presets.py
+          python3 tools/shader_check.py
+
       - name: Verify Studio shader & geometry invariants
         run: |
           python3 - <<'PY'

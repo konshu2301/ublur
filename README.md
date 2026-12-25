@@ -1,17 +1,22 @@
 # ublur
 
-Liquid Glass theme, GTK styling, and GNOME Shell extensions for Ubuntu / GNOME Shell.
+Liquid Glass theme, `FrostBlur-1.0` C/GLSL shader, and interactive WebGL Studio for Ubuntu / GNOME Shell.
 
 ## Structure
 
 - `extensions/frost@tonikroos/` — Liquid Glass `FrostBlur-1.0` C/GLSL shader (`blur-src/`) and GNOME Shell extension
-- `extensions/dockmagnify@tonikroos/` — macOS-style dock magnification extension
 - `themes/ublur/` — GNOME Shell stylesheet (`~/.themes/ublur`)
-- `gtk/gtk-4.0/` — GTK4 / libadwaita theme overrides and assets (`~/.config/gtk-4.0`)
-- `gtk/gtk-3.0/` — GTK3 theme overrides (`~/.config/gtk-3.0`)
-- `tools/liquid-glass-playground.html` — interactive WebGL shader playground
-- `docs/` — design specs and plans
-- `install.sh` — builds `FrostBlur` and installs all extensions, themes, and GTK configs
+- `tools/` — [uBlur Liquid Glass Studio](tools/README.md), WebGL playground, preset/shader validators, and performance harness
+- `docs/` — design specs, [Liquid Glass Math](docs/liquid-glass-math.md), [Studio Shortcuts](docs/studio-shortcuts.md), and [Branching & CI](docs/branching-and-ci.md)
+- `.github/workflows/ci.yml` — automated syntax, branding, preset, shader, and Ubuntu build safety checks
+- `install.sh` — builds `FrostBlur` and installs extensions, themes, and GTK configs
+
+## Verify Locally
+
+```bash
+python3 tools/validate_presets.py
+python3 tools/shader_check.py
+```
 
 ## Install on a new PC
 

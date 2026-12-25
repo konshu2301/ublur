@@ -1,0 +1,15 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build outputs
+build/
+*.so
+*.typelib
+*.gir
+
+# Editor / OS clutter
+.DS_Store
+*.swp
+*.bak-*

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Performance harness for ublur / frost@tonikroos (FrostBlur + GNOME Shell)."""
+"""Performance harness for ublur / frost@tonikroos (FrostBlur + GNOME Shell).
+
+Usage:
+    python3 tools/perf_harness.py --help
+    python3 tools/validate_presets.py && python3 tools/shader_check.py
+"""
 import argparse
 import json
 import os
