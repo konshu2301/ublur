@@ -9282,3 +9282,108 @@ switch:checked:active > slider { margin: -2px -2px -2px -6px; }
 scale.horizontal.marks-before > trough > slider:active, scale.horizontal.marks-after > trough > slider:active {
   margin: -11px; min-width: 40px; min-height: 26px; border-radius: 9999px; background-color: transparent;
   background-image: -gtk-recolor(url("assets/scalable/slider-glass.svg")); background-size: 100% 100%; -gtk-icon-source: none; }
+
+/* uBlur custom exact-ratio GTK4 window control buttons (H=16px, exact proximity gap=1px, macOS traffic-light hover) */
+headerbar windowcontrols,
+headerbar.default-decoration windowcontrols {
+  border-spacing: 0px;
+}
+headerbar windowcontrols button.minimize,
+headerbar windowcontrols button.maximize,
+headerbar windowcontrols button.close,
+headerbar.default-decoration windowcontrols button.minimize,
+headerbar.default-decoration windowcontrols button.maximize,
+headerbar.default-decoration windowcontrols button.close {
+  min-height: 16px;
+  padding: 0;
+  margin: 0 1px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  color: transparent;
+  -gtk-icon-source: none;
+  transform: scale(1);
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 120ms ease, filter 120ms ease;
+}
+headerbar windowcontrols button.minimize,
+headerbar.default-decoration windowcontrols button.minimize {
+  min-width: 15px;
+  background-size: 15px 16px;
+  background-image: -gtk-scaled(url("windows-assets/ublur-min.png"), url("windows-assets/ublur-min@2.png"));
+}
+headerbar windowcontrols button.maximize,
+.fullscreen headerbar windowcontrols button.maximize,
+.maximized headerbar windowcontrols button.maximize,
+headerbar.default-decoration windowcontrols button.maximize {
+  min-width: 16px;
+  background-size: 16px 16px;
+  background-image: -gtk-scaled(url("windows-assets/ublur-max.png"), url("windows-assets/ublur-max@2.png"));
+}
+headerbar windowcontrols button.close,
+headerbar.default-decoration windowcontrols button.close {
+  min-width: 15px;
+  background-size: 15px 16px;
+  background-image: -gtk-scaled(url("windows-assets/ublur-close.png"), url("windows-assets/ublur-close@2.png"));
+}
+/* Hovering an individual button reveals only its own symbol */
+headerbar windowcontrols button.minimize:hover,
+headerbar.default-decoration windowcontrols button.minimize:hover {
+  background-image: -gtk-scaled(url("windows-assets/ublur-min-hover.png"), url("windows-assets/ublur-min-hover@2.png"));
+}
+headerbar windowcontrols button.maximize:hover,
+.fullscreen headerbar windowcontrols button.maximize:hover,
+.maximized headerbar windowcontrols button.maximize:hover,
+headerbar.default-decoration windowcontrols button.maximize:hover {
+  background-image: -gtk-scaled(url("windows-assets/ublur-max-hover.png"), url("windows-assets/ublur-max-hover@2.png"));
+}
+headerbar windowcontrols button.close:hover,
+headerbar.default-decoration windowcontrols button.close:hover {
+  background-image: -gtk-scaled(url("windows-assets/ublur-close-hover.png"), url("windows-assets/ublur-close-hover@2.png"));
+}
+headerbar windowcontrols button.minimize:hover,
+headerbar windowcontrols button.maximize:hover,
+headerbar windowcontrols button.close:hover {
+  filter: brightness(1.08);
+  transform: scale(1);
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 120ms ease;
+}
+headerbar windowcontrols button.minimize:active,
+headerbar windowcontrols button.maximize:active,
+headerbar windowcontrols button.close:active {
+  filter: brightness(0.84);
+  transform: scale(0.92);
+  transition: transform 90ms cubic-bezier(0.22, 0.61, 0.36, 1), filter 80ms ease;
+}
+headerbar windowcontrols button.minimize:backdrop,
+headerbar.default-decoration windowcontrols button.minimize:backdrop {
+  opacity: 1;
+  background-image: -gtk-scaled(url("windows-assets/ublur-min-backdrop.png"), url("windows-assets/ublur-min-backdrop@2.png"));
+}
+headerbar windowcontrols button.maximize:backdrop,
+.fullscreen headerbar windowcontrols button.maximize:backdrop,
+.maximized headerbar windowcontrols button.maximize:backdrop,
+headerbar.default-decoration windowcontrols button.maximize:backdrop {
+  opacity: 1;
+  background-image: -gtk-scaled(url("windows-assets/ublur-max-backdrop.png"), url("windows-assets/ublur-max-backdrop@2.png"));
+}
+headerbar windowcontrols button.close:backdrop,
+headerbar.default-decoration windowcontrols button.close:backdrop {
+  opacity: 1;
+  background-image: -gtk-scaled(url("windows-assets/ublur-close-backdrop.png"), url("windows-assets/ublur-close-backdrop@2.png"));
+}
+headerbar windowcontrols button.minimize:backdrop:hover,
+headerbar.default-decoration windowcontrols button.minimize:backdrop:hover {
+  background-image: -gtk-scaled(url("windows-assets/ublur-min-backdrop-hover.png"), url("windows-assets/ublur-min-backdrop-hover@2.png"));
+}
+headerbar windowcontrols button.maximize:backdrop:hover,
+.fullscreen headerbar windowcontrols button.maximize:backdrop:hover,
+.maximized headerbar windowcontrols button.maximize:backdrop:hover,
+headerbar.default-decoration windowcontrols button.maximize:backdrop:hover {
+  background-image: -gtk-scaled(url("windows-assets/ublur-max-backdrop-hover.png"), url("windows-assets/ublur-max-backdrop-hover@2.png"));
+}
+headerbar windowcontrols button.close:backdrop:hover,
+headerbar.default-decoration windowcontrols button.close:backdrop:hover {
+  background-image: -gtk-scaled(url("windows-assets/ublur-close-backdrop-hover.png"), url("windows-assets/ublur-close-backdrop-hover@2.png"));
+}
